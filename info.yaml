@@ -2,10 +2,10 @@
 # TinyTapeout project information
 yaml_version: 6
 project:
-  title:        "Quad-Core Protocol Emulator"
+  title:        "6-Core Protocol Emulator"
   author:       "Antigravity"
   discord:      ""
-  description:  "A 4-core bare-metal accumulator architecture designed to bit-bang protocols."
+  description:  "A 6-core bare-metal accumulator architecture designed to bit-bang protocols."
   language:     "Verilog"
   clock_hz:     50000000
 

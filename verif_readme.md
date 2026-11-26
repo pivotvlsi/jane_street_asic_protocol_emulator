@@ -1,6 +1,6 @@
 # Verification Suite Guide
 
-This repository contains a fully automated master verification suite designed to assemble all custom firmware routines, compile and simulate the Quad-Core ASIC using Icarus Verilog, and evaluate all protocol edge cases across 16 testbenches.
+This repository contains a fully automated master verification suite designed to assemble all custom firmware routines, compile and simulate the 6-Core ASIC using Icarus Verilog, and evaluate all protocol edge cases across 21 testbenches.
 
 ## Prerequisites
 To run the master verification script, ensure you have the following installed in your system PATH:
@@ -42,7 +42,7 @@ gtkwave test_1_7_uart_dual_core.vcd
 gtkwave uart_tx_basic.vcd
 ```
 
-## Test Suite Coverage (20 Tests)
+## Test Suite Coverage (21 Tests)
 * **UART (8 Tests):**
   * `test_1_1_uart_tx_basic`: Standard 8N1 transmission.
   * `test_1_2_uart_tx_dynamic_baud`: On-the-fly baud rate reconfiguration via `TIMER_L`.
@@ -61,9 +61,10 @@ gtkwave uart_tx_basic.vcd
   * `test_3_4_i2c_loopback_rx`: Slave transmit to master with clock stretching.
   * `test_3_5_i2c_10bit`: 10-bit addressing multi-core loopback (`11110xx` header, address low byte, and data payload).
   * `test_3_6_i2c_multi_master_arb`: Multi-master bus arbitration loss detection and safe back-off release.
-* **Ethernet (2 Tests):**
+* **Ethernet (3 Tests):**
   * `test_4_1_ethernet_tx`: 10BASE-T differential zero-skew Manchester transmission.
   * `test_4_2_ethernet_rx`: Dual-core Manchester edge decoding and preamble detection.
+  * `test_4_3_ethernet_full_duplex`: Simultaneous full-duplex TX and RX across separate core clusters.
 * **USB (2 Tests):**
   * `test_5_1_usb_tx`: Low-Speed (1.5 Mbps) 3-core pipelined NRZI transmission with bit-stuffing and EOP generation.
   * `test_5_2_usb_rx`: Low-Speed (1.5 Mbps) 3-core pipelined RX (Line sampler $\rightarrow$ NRZI unstuffer $\rightarrow$ Deserializer/CRC) with exact bit center-sampling and EOP SE0 detection.

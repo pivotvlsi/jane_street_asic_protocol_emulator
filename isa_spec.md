@@ -41,8 +41,8 @@ Every data register is exactly **8 bits (1 byte) wide**, which perfectly matches
 | `0xA` | **SHARED_1** | Read / Write | Shared register across all 6 CPUs. **Stalls CPU on read if data is not valid.** |
 | `0xB` | **SHARED_2** | Read / Write | Shared register across all 6 CPUs. **Stalls CPU on read if data is not valid.** |
 | `0xC` | **SHARED_3** | Read / Write | Shared register across all 6 CPUs. **Stalls CPU on read if data is not valid.** |
-| `0xD` | **CRC_DATA** | Read / Write | **Write:** Feeds 8 bits into Universal CRC Galois LFSR.<br>**Read:** Returns selected byte slice of current CRC remainder. |
-| `0xE` | **CRC_CTRL** | Write | **Write:** CRC Control:<br>• Bits 1:0: Byte slice select (0..3) for reading CRC remainder at `0xD`<br>• Bit 2: Trigger software re-seed |
+| `0xD` | **CRC_DATA** *(also `SHARED_4`)* | Read / Write | **Write:** Feeds 8 bits into Universal CRC Galois LFSR (and updates `shared_reg_4`).<br>**Read:** Returns selected byte slice of current CRC remainder (stalls if `shared_reg_4_valid == 0`). |
+| `0xE` | **CRC_CTRL** *(also `SHARED_5`)* | Read / Write | **Write:** CRC Control (Bits 1:0 = byte slice select 0..3, Bit 2 = software re-seed; also updates `shared_reg_5`).<br>**Read:** Returns `shared_reg_5` (stalls if `shared_reg_5_valid == 0`). |
 | `0xF` | **PIN_DIR** | Read / Write | **Write:** Sets 8-bit bidirectional pin direction (`pin_dir <= ACC[7:0]`, `1` = Output, `0` = Input).<br>**Read:** Returns current 8-bit pin direction `pin_dir[7:0]`. |
 
 ---

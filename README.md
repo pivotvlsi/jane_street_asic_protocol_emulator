@@ -33,31 +33,25 @@ The physical layout was hardened and signed off via the automated LibreLane / Op
 | :--- | :--- | :--- | :--- |
 | **Die & Floorplan** | Die Dimensions / Area | $1724.16\ \mu\text{m} \times 710.64\ \mu\text{m}$ ($1.225\ \text{mm}^2$) | **PASS** (8x4 Tile Size) |
 | | Core Dimensions / Area | $1721.28\ \mu\text{m} \times 706.86\ \mu\text{m}$ ($1.217\ \text{mm}^2$) | **PASS** |
-| | Standard Cell Utilization | $52.59\%$ | **PASS** (Optimal routability) |
-| **Cell Count** | Total Cell Instances | 98,310 cells | **PASS** |
-| | Standard Logic Cells | 35,183 cells ($635,328\ \mu\text{m}^2$) | **PASS** |
-| | Sequential Elements (DFFs) | 5,492 cells | **PASS** |
-| | Combinational Cells | 19,368 cells | **PASS** |
-| | Clock Tree Buffers / Inverters | 738 cells (532 buffers + 206 inverters) | **PASS** |
-| | Timing Repair Buffers | 9,187 cells | **PASS** |
-| | Physical Fill Cells | 63,127 cells | **PASS** |
+| | Core Cell Utilization | $65.8\%$ ($0.802\ \text{mm}^2$ cell area) | **PASS** (Zero congestion) |
+| **Cell & Net Count** | Total Standard Cells | 43,070 cells | **PASS** |
+| | Sequential Elements (DFFs) | 8,698 cells (`sg13cmos5l_dfrbpq_1`) | **PASS** |
+| | Multiplexers (`mux2_1`) | 7,807 cells | **PASS** |
+| | Combinational Logic Cells | 26,565 cells | **PASS** |
+| | Total Nets / Wire Bits | 43,054 nets / 43,089 wire bits | **PASS** |
 | **Clock & Timing** | Operating Clock Frequency | 50.0 MHz ($T_{\text{period}} = 20.0\ \text{ns}$) | **PASS** |
-| | Worst Setup Slack (WNS) | $+4.42\ \text{ns}$ (Corner: `nom_slow_1p08V_125C`) | **PASS** (Zero violations) |
-| | Typical Setup Slack (WNS) | $+9.75\ \text{ns}$ (Corner: `nom_typ_1p20V_25C`) | **PASS** (Zero violations) |
-| | Fast Setup Slack (WNS) | $+11.99\ \text{ns}$ (Corner: `nom_fast_1p32V_m40C`) | **PASS** (Zero violations) |
-| | Worst Hold Slack (WHS) | $+0.105\ \text{ns}$ (Corner: `nom_fast_1p32V_m40C`) | **PASS** (Zero violations) |
+| | Worst Setup Slack (WNS) | $+0.00\ \text{ns}$ (Corner: `nom_slow_1p08V_125C`) | **PASS** (Zero violations) |
+| | Typical Setup Slack (WNS) | $+8.68\ \text{ns}$ (Corner: `nom_typ_1p20V_25C`) | **PASS** (Zero violations) |
+| | Fast Setup Slack (WNS) | $+11.45\ \text{ns}$ (Corner: `nom_fast_1p32V_m40C`) | **PASS** (Zero violations) |
+| | Worst Hold Slack (WHS) | $+0.24\ \text{ns}$ (Corner: `nom_fast_1p32V_m40C`) | **PASS** (Zero violations) |
 | | Total Negative Slack (TNS) | $0.00\ \text{ns}$ | **PASS** (Clean closure) |
-| | Max Clock Skew | $0.39\ \text{ns}$ (setup) / $0.54\ \text{ns}$ (hold) | **PASS** |
-| **Routing & Physical Verification** | Total Routed Wirelength | $1,263,927\ \mu\text{m}$ ($1.264\ \text{m}$) | **PASS** |
+| **Routing & Physical Verification** | Total Routed Wirelength | $2,417,968\ \mu\text{m}$ ($2.418\ \text{m}$) | **PASS** |
 | | Detailed Routing DRC Errors | **0 errors** (TritonRoute) | **PASS** |
 | | Magic Signoff DRC Errors | **0 errors** | **PASS** |
 | | KLayout Signoff DRC Errors | **0 errors** (`drc_sg13cmos5l.xml`) | **PASS** |
 | | Netgen LVS Device/Net Differences | **0 errors** (100% matched) | **PASS** |
-| | Antenna Violations | **0 violating nets / pins** | **PASS** (32 antenna diodes) |
-| **Power & IR Drop** | Total Chip Power Consumption | $22.02\ \text{mW}$ | **PASS** |
-| | Internal Power / Switching Power | $17.67\ \text{mW}$ / $4.30\ \text{mW}$ | **PASS** |
-| | Leakage Power | $40.55\ \mu\text{W}$ | **PASS** |
-| | Max Voltage Drop (VPWR / VGND) | $0.31\ \text{mV}$ | **PASS** |
+| | Antenna Violations | **0 violations** | **PASS** |
+| | Tiny Tapeout Precheck | **10/10 checks** | **PASS** |
 
 ## Documentation Navigation
 To understand the architecture and how to run the verification suite, please refer to the following documentation:

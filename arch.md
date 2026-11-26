@@ -34,8 +34,8 @@ To allow for full-duplex emulation across multiple protocols, the ASIC features 
                                         [  SHARED_1 (0xA)  ]
                                         [  SHARED_2 (0xB)  ]
                                         [  SHARED_3 (0xC)  ]
-                                        [  SHARED_4 (0xD)  ]
-                                        [  SHARED_5 (0xE)  ]
+                                        [ CRC_DATA / SH_4 (0xD) ]
+                                        [ CRC_CTRL / SH_5 (0xE) ]
                                                   |
                                                   v
                                              [uio[7:0]]
