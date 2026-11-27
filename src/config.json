@@ -38,26 +38,8 @@
   },
 
   "PDN_MACRO_CONNECTIONS": [
-    "core_gen[0].sram VPWR VGND VDD! VSS!",
-    "core_gen[0].sram VPWR VGND VDDARRAY! VSS!",
-    "core_gen[1].sram VPWR VGND VDD! VSS!",
-    "core_gen[1].sram VPWR VGND VDDARRAY! VSS!",
-    "core_gen[2].sram VPWR VGND VDD! VSS!",
-    "core_gen[2].sram VPWR VGND VDDARRAY! VSS!",
-    "core_gen[3].sram VPWR VGND VDD! VSS!",
-    "core_gen[3].sram VPWR VGND VDDARRAY! VSS!",
-    "core_gen[4].sram VPWR VGND VDD! VSS!",
-    "core_gen[4].sram VPWR VGND VDDARRAY! VSS!",
-    "core_gen[5].sram VPWR VGND VDD! VSS!",
-    "core_gen[5].sram VPWR VGND VDDARRAY! VSS!",
-    "core_gen[6].sram VPWR VGND VDD! VSS!",
-    "core_gen[6].sram VPWR VGND VDDARRAY! VSS!",
-    "core_gen[7].sram VPWR VGND VDD! VSS!",
-    "core_gen[7].sram VPWR VGND VDDARRAY! VSS!",
-    "core_gen[8].sram VPWR VGND VDD! VSS!",
-    "core_gen[8].sram VPWR VGND VDDARRAY! VSS!",
-    "core_gen[9].sram VPWR VGND VDD! VSS!",
-    "core_gen[9].sram VPWR VGND VDDARRAY! VSS!"
+    ".*sram VPWR VGND VDD! VSS!",
+    ".*sram VPWR VGND VDDARRAY! VSS!"
   ],
 
   "PDN_CFG": "dir::pdn_cfg.tcl",
