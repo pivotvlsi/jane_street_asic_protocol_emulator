@@ -50,11 +50,11 @@ Targeted in [`formal/formal_protocol_emulator.sv`](file:///c:/Users/rnish/vscode
 | :--- | :--- | :--- | :--- |
 | **Formal Invariants (SVA)** | SymbiYosys (`smtbmc`) | Mathematical boundary proofs (FIFO underflow/overflow, debug isolation, state unreachable states) | `formal/protocol_emulator.sby`<br>`formal/formal_protocol_emulator.sv` |
 | **ASIC Integration (Cocotb)** | Python 3 + Icarus Verilog (`iverilog`) | 6-core reset, Two-Wire Debugger live halting/resuming, SPI slave register streaming, CRC accelerator parameter preloading | `test/test_cocotb_protocols.py` |
-| **Protocol Simulation Suite** | Icarus Verilog + Perl Test Runner | 20 protocol testbenches (UART, SPI, I2C, Ethernet, USB) covering jitter, noise, clock drift, multi-core pipelining | `tests/test_*.v`<br>`run_tests.pl` |
+| **Protocol Simulation Suite** | Icarus Verilog + Perl Test Runner | 21 protocol testbenches (UART, SPI, I2C, Ethernet, USB, Debug) covering jitter, noise, clock drift, multi-core pipelining | `tests/test_*.v`<br>`run_tests.pl` |
 
 ---
 
-## 3. Protocol Test Suite Coverage (20 Verilog Testbenches)
+## 3. Protocol Test Suite Coverage (21 Verilog Testbenches)
 
 Detailed test scenarios automated via `perl run_tests.pl`:
 
@@ -96,10 +96,17 @@ Detailed test scenarios automated via `perl run_tests.pl`:
 ## 4. How to Execute Verifications
 
 ### Running Formal Verification
+* **SymbiYosys Bounded Model Checking & Induction** *(requires OSS CAD Suite: `sby`, `yosys`, `z3`/`boolector`)*:
 ```bash
 cd formal
 sby -f protocol_emulator.sby
 ```
+* **Dynamic SVA Assertion Runner** *(runs with `iverilog` + `vvp`)*:
+```bash
+iverilog -g2012 -o formal_test.vvp src/dvitantri_shodhana.v src/fifo.v formal/formal_protocol_emulator.sv formal/tb_formal_assertions.v
+vvp formal_test.vvp
+```
+*(Note: SymbiYosys `.sby` proofs are provided as formal harness configurations and have not been executed in the Windows CI environment; dynamic assertion checks in `tb_formal_assertions.v` and Cocotb integration tests are executed locally.)*
 
 ### Running Cocotb Regressions
 ```bash

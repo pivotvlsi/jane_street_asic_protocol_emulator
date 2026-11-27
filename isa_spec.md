@@ -13,11 +13,11 @@ The hardware decodes instructions based on the 4-bit opcode:
 
 ## 1. Instruction Memory (Split-Stream Pipeline)
 
-To achieve 1-clock-cycle execution, the Instruction ROM is split into 4 physical memory blocks per CPU. The CPU fetches from all of them simultaneously:
-1. **OP RAM (128x4):** Contains only the 4-bit Opcode. Addressed by `pc_op` (7 bits).
-2. **OP1 RAM (64x4):** Contains the 1st operand nibble (if needed). Addressed by `pc_op1` (6 bits).
-3. **OP2 RAM (16x4):** Contains the 2nd operand nibble (if needed). Addressed by `pc_op2` (4 bits).
-4. **JUMP TABLE (16x17):** Contains up to 16 absolute `{pc_op[6:0], pc_op1[5:0], pc_op2[3:0]}` target states used for branching.
+To achieve 1-clock-cycle execution, the Instruction Memory is split into 4 physical DFF-based memory blocks per CPU (**1,104 bits / 138 Bytes total per core**, or **6,624 bits / 828 Bytes across all 6 cores**). The CPU fetches from all 4 blocks simultaneously:
+1. **OP RAM (128×4 = 512 bits / 64 B):** Contains only the 4-bit Opcode (the 128-nibble program length limit). Addressed by `pc_op` (7 bits).
+2. **OP1 RAM (64×4 = 256 bits / 32 B):** Contains the 1st operand nibble (if needed). Addressed by `pc_op1` (6 bits).
+3. **OP2 RAM (16×4 = 64 bits / 8 B):** Contains the 2nd operand nibble (if needed). Addressed by `pc_op2` (4 bits).
+4. **JUMP TABLE (16×17 = 272 bits / 34 B):** Contains up to 16 absolute `{pc_op[6:0], pc_op1[5:0], pc_op2[3:0]}` target states used for branching.
 
 When an instruction executes, the CPU automatically increments the required program counters. A 1-nibble instruction only increments `pc_op`. A 2-nibble instruction increments `pc_op` and `pc_op1`. A 3-nibble instruction increments all three.
 
@@ -41,6 +41,8 @@ Every data register is exactly **8 bits (1 byte) wide**, which perfectly matches
 | `0xA` | **SHARED_1** | Read / Write | Shared register across all 6 CPUs. **Stalls CPU on read if data is not valid.** |
 | `0xB` | **SHARED_2** | Read / Write | Shared register across all 6 CPUs. **Stalls CPU on read if data is not valid.** |
 | `0xC` | **SHARED_3** | Read / Write | Shared register across all 6 CPUs. **Stalls CPU on read if data is not valid.** |
+
+> **Shared-Register Write Arbitration Policy:** If multiple cores write to the same `SHARED_k` register in the exact same clock cycle, hardware resolves contention with a deterministic fixed priority (**Core 5 > Core 4 > Core 3 > Core 2 > Core 1 > Core 0**, last-assignment-wins). Protocol firmware enforces single-producer ownership per shared channel to avoid simultaneous writes.
 | `0xD` | **CRC_DATA** *(also `SHARED_4`)* | Read / Write | **Write:** Feeds 8 bits into Universal CRC Galois LFSR (and updates `shared_reg_4`).<br>**Read:** Returns selected byte slice of current CRC remainder (stalls if `shared_reg_4_valid == 0`). |
 | `0xE` | **CRC_CTRL** *(also `SHARED_5`)* | Read / Write | **Write:** CRC Control (Bits 1:0 = byte slice select 0..3, Bit 2 = software re-seed; also updates `shared_reg_5`).<br>**Read:** Returns `shared_reg_5` (stalls if `shared_reg_5_valid == 0`). |
 | `0xF` | **PIN_DIR** | Read / Write | **Write:** Sets 8-bit bidirectional pin direction (`pin_dir <= ACC[7:0]`, `1` = Output, `0` = Input).<br>**Read:** Returns current 8-bit pin direction `pin_dir[7:0]`. |
@@ -49,7 +51,9 @@ Every data register is exactly **8 bits (1 byte) wide**, which perfectly matches
 
 ## 3. Universal Arbitrary CRC Hardware Accelerator (SPI Host Preload)
 
-To offload polynomial division, the ASIC incorporates a dedicated 32-bit Galois LFSR hardware accelerator (`\सार्वत्रिक_चक्रीय_पुनरावृत्ति`). It supports **any polynomial** (e.g. CRC-5 USB Token, CRC-16 USB Data, CRC-32 Ethernet IEEE 802.3, or custom proprietary CRCs) preloaded by the host MCU (RP2040) over SPI:
+To offload polynomial division, the ASIC incorporates a dedicated 32-bit Galois LFSR hardware accelerator (`\सार्वत्रिक_चक्रीय_पुनरावृत्ति`) with **two distinct register interfaces**:
+* **Host Control Plane (`0x60`–`0x6E` over SPI):** Written exclusively by the external RP2040 host MCU via SPI commands to configure CRC width, polynomial, seed, XOR mask, and reflection before a transfer.
+* **CPU Data Plane (`0xD`–`0xE` in CPU memory space):** Accessed by the 6 internal cores during protocol execution (`STORE 0xD` feeds 1 byte/cycle, `STORE 0xE` selects remainder slice / re-seeds, `LOAD 0xD` reads the selected remainder byte).
 
 ### SPI Host Preload Protocol (`0x60` to `0x6E`):
 * `0x60`: **CRC Width ($W$)** (1 to 32 bits)

@@ -16,7 +16,7 @@ prove: smtbmc
 read -formal -sv dvitantri_shodhana.v
 read -formal -sv fifo.v
 read -formal -sv formal_protocol_emulator.sv
-prep -top formal_protocol_emulator
+prep -top \औपचारिक_सत्यापन_पीठिका
 
 [files]
 ../src/dvitantri_shodhana.v

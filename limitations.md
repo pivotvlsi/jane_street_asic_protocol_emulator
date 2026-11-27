@@ -93,8 +93,9 @@ The ASIC utilizes 8-byte hardware FIFOs to buffer data between the SPI Host and 
 * **Hardware Universal CRC-32 Accelerator (`सार्वत्रिक_चक्रीय_पुनरावृत्ति`):**
   - Full hardware IEEE 802.3 Ethernet CRC-32 (polynomial `0x04C11DB7`, Seed `0xFFFFFFFF`, XOR Out `0xFFFFFFFF`, RefIn=1, RefOut=1) is offloaded to the on-chip Galois LFSR engine at register address `0xD` (`CRC_DATA`) and `0xE` (`CRC_CTRL`).
   - Cores process 1 byte per clock cycle with zero CPU memory or instruction overhead; completed 4-byte CRC-32 remainders are read slice-by-slice via `CRC_CTRL`.
-* **NLP Link Pulses:**
+* **NLP Link Pulses & External PHY Requirement:**
   - Normal Link Pulses (NLP) every 16ms are generated via host SPI triggers during idle periods.
+  - **External Analog/PHY Interface:** `uio[0]` (`TX+`) and `uio[1]` (`TX-`) are digital CMOS outputs, and `uio[2]` (`RX`) is a single-ended digital input. Connecting to an actual IEEE 802.3 10BASE-T twisted-pair cable requires an external line driver / transformer (for $\pm 2.5\,\text{V}$ differential analog levels) and an external differential comparator/PHY receiver feeding `uio[2]`.
 
 ---
 
@@ -111,5 +112,6 @@ The ASIC utilizes 8-byte hardware FIFOs to buffer data between the SPI Host and 
   - EOP triggering can be initiated autonomously by CPU 3 upon encountering an in-band delimiter token (`0xFE`) or reaching the end of a configured packet length counter, without requiring external host intervention mid-packet. Host-assisted signaling via shared registers remains supported as an alternative handshake.
 * **SYNC Pattern Optimization:**
   - USB SYNC pattern `K J K J K J K K` corresponds to byte `0x80` sent LSB-first in NRZI. No dedicated hardware is required; the host simply prepends `0x80` to the packet payload.
-* **Full-Speed (12 Mbps) Limitation:**
+* **Full-Speed (12 Mbps) & External Electrical Requirements:**
   - USB Full-Speed (12 Mbps) requires a bit time of ~83.3ns (4.16 cycles @ 50 MHz), which cannot fit multi-cycle software bit-stuffing and NRZI state machines. Full-Speed is beyond software bit-banging limits; only Low-Speed (1.5 Mbps) is supported.
+  - **External Electrical Interface:** Physical USB Low-Speed signaling requires an external $1.5\,\text{k}\Omega$ pull-up resistor on `D-` (`uio[1]`) and level-compatible series termination on `D+`/`D-` (`uio[1:0]`).

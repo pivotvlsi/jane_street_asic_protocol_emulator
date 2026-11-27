@@ -10,7 +10,7 @@ The **6-Core Protocol Emulator** replaces rigid fixed-function hardware macros w
 
 ### Key Hardware Specifications:
 - **Core Processing Units:** 6 independent 8-bit accumulator cores operating at 50 MHz.
-- **Instruction Memory:** 128 nibbles (64 Bytes) of dynamic on-chip RAM per core, hot-swappable at runtime over a high-speed SPI configuration bus.
+- **Instruction Memory:** 128-nibble (64-Byte) opcode stream (`OP RAM: 128×4`) plus operand/jump tables (`OP1 RAM: 64×4`, `OP2 RAM: 16×4`, `Jump Table: 16×17`) = **1,104 DFF bits (138 Bytes) per core** (6,624 DFF bits total across 6 cores), hot-swappable at runtime over SPI.
 - **Inter-Core Synchronization:** 6 shared pipeline registers (`SHARED_0` .. `SHARED_5`, addresses `0x9` .. `0xE`) featuring hardware auto-stalling for zero-latency inter-core communication.
 - **Bidirectional Protocol Bus:** 8 bidirectional user I/O pins (`uio[7:0]`) accessible by all 6 cores with non-contention direction-masked OR multiplexing.
 - **Hardware Acceleration:**
@@ -23,6 +23,8 @@ The **6-Core Protocol Emulator** replaces rigid fixed-function hardware macros w
 
 ## 2. Comprehensive Protocol Capability Matrix
 
+> **Core & Pin Exclusivity:** The protocols below represent **loadable firmware configurations** sharing the 6-core pool (`Core 0–5`) and `uio[3:0]`. For example, Full-Duplex 10BASE-T Ethernet uses all 6 cores (`Cores 0–3` TX + `Cores 4–5` RX), whereas smaller protocols (e.g., UART + SPI/I2C) can run concurrently only when assigned non-overlapping cores and `uio` pins.
+
 | Protocol | Mode / Feature | Specification / Speed | Core Allocation & Pipeline Topology | Verification Status |
 | :--- | :--- | :--- | :--- | :--- |
 | **UART** | Basic TX | 300 baud to 3.125 Mbps | Single-Core (Core 0) | **PASS** (`test_1_1`) |
@@ -34,8 +36,8 @@ The **6-Core Protocol Emulator** replaces rigid fixed-function hardware macros w
 | **UART** | Real-Time Parity Watchdog (`8E1`) | Up to 1.25 Mbps | 3 Cores: Core 0 (RX) $\rightarrow$ Core 1 (Framer) + Core 2 (Parity Checker) | **PASS** (`test_1_7`) |
 | **UART** | Clock Drift & Jitter Tolerance | $\pm 5\%$ frequency offset | Dual-Core 16x oversampling filter | **PASS** (`test_1_8`) |
 | **SPI** | Mode 0 (CPOL=0, CPHA=0) Full-Duplex Master | 1.25 Mbps – 2.5 Mbps | Single-Core concurrent MOSI shift-out & MISO sample-in over 4 wires (`uio[3:0]`) | **PASS** (`test_2_1`) |
-| **SPI** | Dynamic Clock Rate Scaling | Configurable via timer | Single-Core timer-based edge scheduling (`TIMER_L`) | **PASS** (`test_2_2`) |
-| **SPI** | Full-Duplex Streaming Data Transfer | Simultaneous TX/RX | Single-Core concurrent Host `RX_FIFO` pop & `TX_FIFO` push per frame | **PASS** (`test_2_3`) |
+| **SPI** | Dynamic Clock Rate Scaling | Configurable via timer | Single-Core timer-based edge scheduling (`TIMER_L`) | Architecture Ready |
+| **SPI** | Full-Duplex Streaming Data Transfer | Simultaneous TX/RX | Single-Core concurrent Host `RX_FIFO` pop & `TX_FIFO` push per frame | **PASS** (`test_2_1`) |
 | **SPI** | Dual-Core Pipelined SPI Master | Up to 5.0 Mbps | Dual-Core: Core 0 (Clock & Pin Driver) $\leftrightarrow$ Core 1 (Serializer/Deserializer) | Architecture Ready |
 | **I2C** | 7-Bit Master TX (Write Byte) | Standard (100k), Fast (400k), Fast+ (1M) | Dual-Core: Core 0 (Open-drain pin driver) $\rightarrow$ Core 1 (Framing) | **PASS** (`test_3_1`) |
 | **I2C** | 7-Bit Master RX (Read Byte) | Standard, Fast, Fast+ | Dual-Core with ACK/NACK generation | **PASS** (`test_3_2`) |
@@ -48,9 +50,9 @@ The **6-Core Protocol Emulator** replaces rigid fixed-function hardware macros w
 | **USB 1.1** | Autonomous EOP Generation | 2-bit SE0 + 1-bit J-state | Core 1 drives SE0 for 66 cycles and J-state for 33 cycles | **PASS** (`test_5_1`) |
 | **USB 1.1** | Low-Speed RX (1.5 Mbps) | 1.5 Mbps (33-cycle center sampling) | 3 Cores: Core 4 (Pin Sampler) $\rightarrow$ Core 5 (NRZI/Unstuffer) $\rightarrow$ Core 0 (Deserializer/CRC) | **PASS** (`test_5_2`) |
 | **USB 1.1** | Bit Unstuffing & EOP Detection | Automatic token extraction | Core 5 drops stuffed '0's and extracts SE0 token to forward to Core 0 | **PASS** (`test_5_2`) |
-| **10BASE-T** | Differential Transmit (TX) | 10 Mbps ($\pm 10\text{ns}$ jitter) | 4 Cores: Core 3 (Serializer) $\rightarrow$ Core 2 (Encoder) $\rightarrow$ Core 0/1 (Drivers) | **PASS** (`test_4_2`) |
-| **10BASE-T** | Zero Cross-Skew Differential Pair | Cycle-matched drivers | Core 0 (`TX+` on `uio[0]`) & Core 1 (`TX-` on `uio[1]`) flip in exact sync | **PASS** (`test_4_2`) |
-| **10BASE-T** | Manchester Edge-Sampling RX | 10 Mbps line rate | 2 Cores: Core 4 (Edge Detector) $\rightarrow$ Core 5 (Deserializer & CRC) | **PASS** (`test_4_3`) |
+| **10BASE-T** | Differential Transmit (TX) | 10 Mbps ($\pm 10\text{ns}$ jitter) | 4 Cores: Core 3 (Serializer) $\rightarrow$ Core 2 (Encoder) $\rightarrow$ Core 0/1 (Drivers) | **PASS** (`test_4_1`) |
+| **10BASE-T** | Zero Cross-Skew Differential Pair | Cycle-matched drivers | Core 0 (`TX+` on `uio[0]`) & Core 1 (`TX-` on `uio[1]`) flip in exact sync | **PASS** (`test_4_1`) |
+| **10BASE-T** | Manchester Edge-Sampling RX | 10 Mbps line rate | 2 Cores: Core 4 (Edge Detector) $\rightarrow$ Core 5 (Deserializer & CRC) | **PASS** (`test_4_2`) |
 | **10BASE-T** | Simultaneous Full-Duplex | 10 Mbps concurrent TX/RX | 6 Cores: 4 Cores TX + 2 Cores RX operating simultaneously | **PASS** (`test_4_3`) |
 | **CRC Engine** | Universal Arbitrary CRC Generator | 50 MB/s (1 byte / cycle) | Hardware Galois LFSR supporting CRC-5 to CRC-32 (IEEE 802.3, etc.) | **PASS** (`test_4_3`) |
 

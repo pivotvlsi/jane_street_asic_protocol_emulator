@@ -32,18 +32,18 @@ The physical layout was hardened and signed off via the automated LibreLane / Op
 | Metric Category | Parameter | Reported Value | Signoff Status |
 | :--- | :--- | :--- | :--- |
 | **Die & Floorplan** | Die Dimensions / Area | $1724.16\ \mu\text{m} \times 710.64\ \mu\text{m}$ ($1.225\ \text{mm}^2$) | **PASS** (8x4 Tile Size) |
-| | Core Dimensions / Area | $1721.28\ \mu\text{m} \times 706.86\ \mu\text{m}$ ($1.217\ \text{mm}^2$) | **PASS** |
-| | Core Cell Utilization | $65.8\%$ ($0.802\ \text{mm}^2$ cell area) | **PASS** (Zero congestion) |
-| **Cell & Net Count** | Total Standard Cells | 43,070 cells | **PASS** |
-| | Sequential Elements (DFFs) | 8,698 cells (`sg13cmos5l_dfrbpq_1`) | **PASS** |
-| | Multiplexers (`mux2_1`) | 7,807 cells | **PASS** |
-| | Combinational Logic Cells | 26,565 cells | **PASS** |
+| | Core Dimensions / Area | $1721.28\ \mu\text{m} \times 706.86\ \mu\text{m}$ ($1.208\ \text{mm}^2$) | **PASS** |
+| | Post-PnR Stdcell Utilization | $86.34\%$ ($1.043\ \text{mm}^2$ post-PnR / $0.802\ \text{mm}^2$ synth) | **PASS** (Zero routing violations) |
+| **Cell & Net Count** | Post-PnR Stdcells (Total w/ Fill) | 60,378 stdcells (93,722 total w/ fill) | **PASS** |
+| | Sequential Elements (DFFs) | 8,697 cells (`sg13cmos5l_dfrbpq_1`) | **PASS** |
+| | Multiplexers (`mux2_1` / `mux4_1`) | 7,827 cells | **PASS** |
+| | Timing Repair / Clock Buffers | 16,019 repair buffers + 1,116 clock cells | **PASS** |
 | | Total Nets / Wire Bits | 43,054 nets / 43,089 wire bits | **PASS** |
 | **Clock & Timing** | Operating Clock Frequency | 50.0 MHz ($T_{\text{period}} = 20.0\ \text{ns}$) | **PASS** |
-| | Worst Setup Slack (WNS) | $+0.00\ \text{ns}$ (Corner: `nom_slow_1p08V_125C`) | **PASS** (Zero violations) |
-| | Typical Setup Slack (WNS) | $+8.68\ \text{ns}$ (Corner: `nom_typ_1p20V_25C`) | **PASS** (Zero violations) |
-| | Fast Setup Slack (WNS) | $+11.45\ \text{ns}$ (Corner: `nom_fast_1p32V_m40C`) | **PASS** (Zero violations) |
-| | Worst Hold Slack (WHS) | $+0.24\ \text{ns}$ (Corner: `nom_fast_1p32V_m40C`) | **PASS** (Zero violations) |
+| | Worst Setup Slack (`timing__setup__ws`) | $+1.180\ \text{ns}$ (Corner: `nom_slow_1p08V_125C`) | **PASS** (Zero violations) |
+| | Typical Setup Slack (`timing__setup__ws`) | $+8.247\ \text{ns}$ (Corner: `nom_typ_1p20V_25C`) | **PASS** (Zero violations) |
+| | Fast Setup Slack (`timing__setup__ws`) | $+12.235\ \text{ns}$ (Corner: `nom_fast_1p32V_m40C`) | **PASS** (Zero violations) |
+| | Worst Hold Slack (`timing__hold__ws`) | $+0.108\ \text{ns}$ (Corner: `nom_fast_1p32V_m40C`) | **PASS** (Zero violations) |
 | | Total Negative Slack (TNS) | $0.00\ \text{ns}$ | **PASS** (Clean closure) |
 | **Routing & Physical Verification** | Total Routed Wirelength | $2,417,968\ \mu\text{m}$ ($2.418\ \text{m}$) | **PASS** |
 | | Detailed Routing DRC Errors | **0 errors** (TritonRoute) | **PASS** |

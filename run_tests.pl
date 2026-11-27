@@ -6,7 +6,7 @@ use File::Path qw(make_path);
 use File::Copy qw(move);
 
 print "==============================================\n";
-print " Quad-Core Protocol Emulator Verification \n";
+print " 6-Core Protocol Emulator Verification \n";
 print "==============================================\n\n";
 
 # 1. Compile the assembly files
@@ -14,7 +14,10 @@ print "--> Step 1: Compiling Assembly Firmware...\n";
 my @asm_files = glob("protocols/*/*.asm");
 foreach my $asm_file (@asm_files) {
     print "    Assembling $asm_file...\n";
-    system("perl assembler.pl $asm_file");
+    my $asm_rc = system("perl assembler.pl $asm_file");
+    if ($asm_rc != 0) {
+        die "❌ Assembler failed on $asm_file (exit code: " . ($asm_rc >> 8) . ")\n";
+    }
 }
 
 # Ensure output directory exists
