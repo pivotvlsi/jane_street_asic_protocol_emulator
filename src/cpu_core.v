@@ -15,10 +15,10 @@ module cpu_core (
     input  wire        run,
     input  wire        shodhana_virama,
 
-    // Physical Pin Interface (8-bit)
-    input  wire [7:0]  pin_state,
-    output reg  [7:0]  pin_out,
-    output reg  [7:0]  pin_dir,
+    // Physical Pin Interface (4-bit per core)
+    input  wire [3:0]  pin_state,
+    output reg  [3:0]  pin_out,
+    output reg  [3:0]  pin_dir,
 
     // Synchronous 256x16 SRAM Fetch Interface
     output wire [7:0]  pc,
@@ -50,7 +50,8 @@ module cpu_core (
     reg [7:0] b_reg;
     reg       flag_zero;
     reg       flag_carry;
-    reg [7:0] r_regs [0:15];
+    reg [7:0] r2;
+    reg [7:0] r3;
 
     // Pipeline State (IF -> EX)
     reg [7:0]  pc_if;
@@ -68,7 +69,8 @@ module cpu_core (
     assign shodhana_sanchayaka      = acc;
     assign shodhana_sahayaka        = b_reg;
     assign shodhana_dhvaja          = dhvaja_panjika;
-    assign shodhana_samanya_panjika = r_regs[shodhana_panjika_sanketa];
+    assign shodhana_samanya_panjika = (shodhana_panjika_sanketa == 4'h2) ? r2 :
+                                      (shodhana_panjika_sanketa == 4'h3) ? r3 : 8'd0;
 
     wire is_jump;
     decoder dec (
@@ -112,8 +114,8 @@ module cpu_core (
             b_reg      <= 8'd0;
             flag_zero  <= 1'b0;
             flag_carry <= 1'b0;
-            pin_out    <= 8'd0;
-            pin_dir    <= 8'd0;
+            pin_out    <= 4'd0;
+            pin_dir    <= 4'd0;
         end else if (!run) begin
             pc_if      <= 8'd0;
             pc_ex      <= 8'd0;
@@ -140,16 +142,17 @@ module cpu_core (
                         4'h5: begin flag_carry <= acc[7]; acc <= {acc[6:0], 1'b0}; flag_zero <= ({acc[6:0], 1'b0} == 0); end
                         4'h6: begin /* NOP */ end
                         4'h7: begin b_reg <= imm8; end
-                        4'h8: begin pin_out[op1[2:0]] <= 1'b0; end
-                        4'h9: begin pin_out[op1[2:0]] <= 1'b1; end
+                        4'h8: begin pin_out[op1[1:0]] <= 1'b0; end
+                        4'h9: begin pin_out[op1[1:0]] <= 1'b1; end
                         4'hA: begin acc <= imm8; flag_zero <= (imm8 == 0); end
                         4'hB: begin // LOAD
                             if (is_internal_reg(op1)) begin
                                 if (op1 == 4'h0) begin acc <= acc; flag_zero <= (acc == 0); end
                                 else if (op1 == 4'h1) begin acc <= b_reg; flag_zero <= (b_reg == 0); end
+                                else if (op1 == 4'h2) begin acc <= r2; flag_zero <= (r2 == 0); end
+                                else if (op1 == 4'h3) begin acc <= r3; flag_zero <= (r3 == 0); end
                                 else if (op1 == 4'h8) begin acc <= dhvaja_panjika; flag_zero <= (dhvaja_panjika == 0); end
-                                else if (op1 == 4'hF) begin acc <= {pin_state[3:0], pin_dir[3:0]}; flag_zero <= ({pin_state[3:0], pin_dir[3:0]} == 0); end
-                                else begin acc <= r_regs[op1]; flag_zero <= (r_regs[op1] == 0); end
+                                else begin acc <= {pin_state, pin_dir}; flag_zero <= ({pin_state, pin_dir} == 0); end
                             end else begin
                                 acc <= mem_rdata;
                                 flag_zero <= (mem_rdata == 0);
@@ -158,8 +161,9 @@ module cpu_core (
                         4'hC: begin // STORE
                             if (is_internal_reg(op1)) begin
                                 if (op1 == 4'h1) b_reg <= acc;
-                                else if (op1 == 4'hF) pin_dir <= acc;
-                                else if (op1 != 4'h0 && op1 != 4'h8) r_regs[op1] <= acc;
+                                else if (op1 == 4'h2) r2 <= acc;
+                                else if (op1 == 4'h3) r3 <= acc;
+                                else if (op1 == 4'hF) pin_dir <= acc[3:0];
                             end
                         end
                         default: begin /* Jumps handled below */ end

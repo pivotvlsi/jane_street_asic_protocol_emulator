@@ -83,8 +83,8 @@ module tt_um_protocol_emulator (
     wire [3:0] dbg_core_id;
     wire [3:0] dbg_reg_addr;
 
-    wire [7:0] core_pin_out    [0:9];
-    wire [7:0] core_pin_dir    [0:9];
+    wire [3:0] core_pin_out    [0:9];
+    wire [3:0] core_pin_dir    [0:9];
     wire [3:0] core_mem_addr   [0:9];
     wire [7:0] core_mem_wdata  [0:9];
     wire [9:0] core_mem_we;
@@ -247,7 +247,7 @@ module tt_um_protocol_emulator (
                 mem_rdata_k = 8'h00;
                 case (core_mem_addr[k])
                     4'h5: mem_rdata_k = core_rx_empty[k] ? 8'h00 : rx_rdata;
-                    4'h6: mem_rdata_k = uio_in;
+                    4'h6: mem_rdata_k = {4'b0000, (k < 6) ? uio_in[3:0] : uio_in[7:4]};
                     4'h7: mem_rdata_k = timer_rdata;
                     4'h9: mem_rdata_k = shared_reg[0];
                     4'hA: mem_rdata_k = shared_reg[1];
@@ -281,7 +281,7 @@ module tt_um_protocol_emulator (
             cpu_core core (
                 .clk(clk), .rst_n(rst_n_k), .run(core_run),
                 .shodhana_virama(dbg_halt[k]),
-                .pin_state(uio_in),
+                .pin_state((k < 6) ? uio_in[3:0] : uio_in[7:4]),
                 .pin_out(core_pin_out[k]),
                 .pin_dir(core_pin_dir[k]),
                 .pc(pc_fetch), .inst_ren(inst_ren), .inst_word(inst_word),
@@ -318,12 +318,12 @@ module tt_um_protocol_emulator (
         .dhvaja_datta(core_dbg_flags[safe_dbg_id]),
         .ganaka_sanketa_0(core_dbg_pc[safe_dbg_id]),
         .samanya_panjika(core_dbg_r[safe_dbg_id]),
-        .pin_disha_datta(core_pin_dir[safe_dbg_id]),
-        .pin_nirgama_datta(core_pin_out[safe_dbg_id])
+        .pin_disha_datta({4'b0000, core_pin_dir[safe_dbg_id]}),
+        .pin_nirgama_datta({4'b0000, core_pin_out[safe_dbg_id]})
     );
 
     // ------------------------------------------------------------------------
-    // Bidirectional GPIO Bus (OR-masked across all 10 cores)
+    // Bidirectional GPIO Bus (Cores 0-5 -> uio[3:0], Cores 6-9 -> uio[7:4])
     // ------------------------------------------------------------------------
     reg [7:0] uio_oe_comb;
     reg [7:0] uio_out_comb;
@@ -331,9 +331,13 @@ module tt_um_protocol_emulator (
     always @(*) begin
         uio_oe_comb  = 8'h00;
         uio_out_comb = 8'h00;
-        for (p_idx = 0; p_idx < NUM_CORES; p_idx = p_idx + 1) begin
-            uio_oe_comb  = uio_oe_comb  | core_pin_dir[p_idx];
-            uio_out_comb = uio_out_comb | (core_pin_dir[p_idx] & core_pin_out[p_idx]);
+        for (p_idx = 0; p_idx < 6; p_idx = p_idx + 1) begin
+            uio_oe_comb[3:0]  = uio_oe_comb[3:0]  | core_pin_dir[p_idx];
+            uio_out_comb[3:0] = uio_out_comb[3:0] | (core_pin_dir[p_idx] & core_pin_out[p_idx]);
+        end
+        for (p_idx = 6; p_idx < NUM_CORES; p_idx = p_idx + 1) begin
+            uio_oe_comb[7:4]  = uio_oe_comb[7:4]  | core_pin_dir[p_idx];
+            uio_out_comb[7:4] = uio_out_comb[7:4] | (core_pin_dir[p_idx] & core_pin_out[p_idx]);
         end
     end
     assign uio_oe  = uio_oe_comb;

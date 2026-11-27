@@ -47,7 +47,7 @@ class GoldenCoreV2:
         tx_empty = len(self.tx_fifo) == 0
 
         mem_stall = (mem_re and op1 == 0x5 and rx_empty) or (mem_we and op1 == 0x4 and tx_full)
-        mem_rdata = (0 if rx_empty else self.rx_fifo[0]) if op1 == 0x5 else ((pin_state & 0xFF) if op1 == 0x6 else 0)
+        mem_rdata = (0 if rx_empty else self.rx_fifo[0]) if op1 == 0x5 else ((pin_state & 0xF) if op1 == 0x6 else 0)
 
         take_branch = active_exec and (
             opcode == 0xD or (opcode == 0xE and self.fz == 0) or (opcode == 0xF and self.fc == 1)
@@ -93,9 +93,9 @@ class GoldenCoreV2:
                 elif opcode == 0x7:
                     n_b = imm8
                 elif opcode == 0x8:
-                    n_pout &= ~(1 << (op1 & 7))
+                    n_pout &= ~(1 << (op1 & 3))
                 elif opcode == 0x9:
-                    n_pout |= 1 << (op1 & 7)
+                    n_pout |= 1 << (op1 & 3)
                 elif opcode == 0xA:
                     n_acc = imm8
                     n_fz = int(n_acc == 0)
@@ -126,7 +126,7 @@ class GoldenCoreV2:
                     elif op1 == 3:
                         n_r3 = self.acc
                     elif op1 == 0xF:
-                        n_pdir = self.acc
+                        n_pdir = self.acc & 0xF
 
             if take_branch:
                 self.pc_if = imm8
@@ -147,7 +147,7 @@ class GoldenCoreV2:
         self.sram_dout = next_sram_dout
         self.acc, self.b, self.r2, self.r3 = n_acc, n_b, n_r2, n_r3
         self.fz, self.fc = n_fz, n_fc
-        self.pin_out, self.pin_dir = n_pout & 0xFF, n_pdir & 0xFF
+        self.pin_out, self.pin_dir = n_pout & 0xF, n_pdir & 0xF
 
         return (self.pc_if, self.acc, self.b, (self.fc << 1) | self.fz, self.pin_out, self.pin_dir, tx_wdata_ev, tx_we_ev)
 

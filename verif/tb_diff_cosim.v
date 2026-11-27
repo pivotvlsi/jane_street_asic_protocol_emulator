@@ -11,8 +11,8 @@ module tb_diff_cosim;
     reg rst_n;
     reg run;
     reg shodhana_virama;
-    reg [7:0] pin_state;
-    wire [7:0] pin_out, pin_dir;
+    reg [3:0] pin_state;
+    wire [3:0] pin_out, pin_dir;
 
     wire [7:0]  pc;
     wire        inst_ren;
