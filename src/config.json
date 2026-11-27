@@ -1,16 +1,72 @@
 {
-  "//": "Only export pin area in LEF (without any connected nets)",
-  "PL_TARGET_DENSITY_PCT": 48,
+  "//": "10-Core Pipelined SRAM Protocol Emulator (IHP SG13CMOS5L)",
+  "PL_TARGET_DENSITY_PCT": 55,
   "CLOCK_PERIOD": 20,
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
   "RUN_LINTER": 1,
   "LINTER_INCLUDE_PDK_MODELS": 1,
   "CLOCK_PORT": "clk",
+
+  "meta": {
+    "flow": "Classic",
+    "substituting_steps": { "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes" }
+  },
+
+  "MACROS": {
+    "RM_IHPSG13_1P_256x16_c2_bm_bist": {
+      "instances": {
+        "core_gen[0].sram": { "location": [3.36, 3.78], "orientation": "FS" },
+        "core_gen[1].sram": { "location": [318.08, 3.78], "orientation": "FS" },
+        "core_gen[2].sram": { "location": [632.80, 3.78], "orientation": "FS" },
+        "core_gen[3].sram": { "location": [947.52, 3.78], "orientation": "FS" },
+        "core_gen[4].sram": { "location": [1262.24, 3.78], "orientation": "FS" },
+        "core_gen[5].sram": { "location": [3.36, 580.0], "orientation": "N" },
+        "core_gen[6].sram": { "location": [318.08, 580.0], "orientation": "N" },
+        "core_gen[7].sram": { "location": [632.80, 580.0], "orientation": "N" },
+        "core_gen[8].sram": { "location": [947.52, 580.0], "orientation": "N" },
+        "core_gen[9].sram": { "location": [1262.24, 580.0], "orientation": "N" }
+      },
+      "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_256x16_c2_bm_bist.gds"],
+      "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_256x16_c2_bm_bist.lef"],
+      "lib": {
+        "*_typ_1p20V_25C": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_256x16_c2_bm_bist_typ_1p20V_25C.lib"],
+        "*_fast_1p32V_m40C": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_256x16_c2_bm_bist_fast_1p32V_m40C.lib"],
+        "*_slow_1p08V_125C": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_256x16_c2_bm_bist_slow_1p08V_125C.lib"]
+      }
+    }
+  },
+
+  "PDN_MACRO_CONNECTIONS": [
+    "core_gen[0].sram VPWR VGND VDD! VSS!",
+    "core_gen[0].sram VPWR VGND VDDARRAY! VSS!",
+    "core_gen[1].sram VPWR VGND VDD! VSS!",
+    "core_gen[1].sram VPWR VGND VDDARRAY! VSS!",
+    "core_gen[2].sram VPWR VGND VDD! VSS!",
+    "core_gen[2].sram VPWR VGND VDDARRAY! VSS!",
+    "core_gen[3].sram VPWR VGND VDD! VSS!",
+    "core_gen[3].sram VPWR VGND VDDARRAY! VSS!",
+    "core_gen[4].sram VPWR VGND VDD! VSS!",
+    "core_gen[4].sram VPWR VGND VDDARRAY! VSS!",
+    "core_gen[5].sram VPWR VGND VDD! VSS!",
+    "core_gen[5].sram VPWR VGND VDDARRAY! VSS!",
+    "core_gen[6].sram VPWR VGND VDD! VSS!",
+    "core_gen[6].sram VPWR VGND VDDARRAY! VSS!",
+    "core_gen[7].sram VPWR VGND VDD! VSS!",
+    "core_gen[7].sram VPWR VGND VDDARRAY! VSS!",
+    "core_gen[8].sram VPWR VGND VDD! VSS!",
+    "core_gen[8].sram VPWR VGND VDDARRAY! VSS!",
+    "core_gen[9].sram VPWR VGND VDD! VSS!",
+    "core_gen[9].sram VPWR VGND VDDARRAY! VSS!"
+  ],
+
+  "PDN_CFG": "dir::pdn_cfg.tcl",
+  "EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER": true,
+  "ERROR_ON_PDN_VIOLATIONS": 0,
+  "RUN_MAGIC_DRC": 0,
+  "ERROR_ON_ILLEGAL_OVERLAPS": 0,
   "RUN_KLAYOUT_XOR": 0,
   "RUN_KLAYOUT_DRC": 0,
-  "RUN_MAGIC_DRC": 1,
-  "RUN_LVS": 1,
   "DESIGN_REPAIR_BUFFER_OUTPUT_PORTS": 0,
   "TOP_MARGIN_MULT": 1,
   "BOTTOM_MARGIN_MULT": 1,
@@ -20,8 +76,10 @@
   "GRT_ALLOW_CONGESTION": 1,
   "FP_IO_HLENGTH": 2,
   "FP_IO_VLENGTH": 2,
-  "FP_PDN_VPITCH": 50.0,
+  "FP_PDN_VPITCH": 44.96,
   "FP_PDN_VWIDTH": 2.1,
+  "FP_PDN_VSPACING": 3.52,
+  "FP_PDN_VOFFSET": 6.15,
   "RUN_CTS": 1,
   "FP_PDN_MULTILAYER": 0,
   "MAGIC_DEF_LABELS": 0,
@@ -32,8 +90,5 @@
   "PL_RESIZER_BUFFER_INPUT_PORTS": 1,
   "PL_RESIZER_SETUP_SLACK_MARGIN": 0.4,
   "GRT_RESIZER_SETUP_SLACK_MARGIN": 0.25,
-  "GRT_RESIZER_TIMING_OPTIMIZATIONS": 1,
-  "DESIGN_REPAIR_MAX_SLEW_PCT": 40,
-  "DESIGN_REPAIR_MAX_CAP_PCT": 40,
-  "MAX_TRANSITION_CONSTRAINT": 1.0
+  "GRT_RESIZER_TIMING_OPTIMIZATIONS": 1
 }

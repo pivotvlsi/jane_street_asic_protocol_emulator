@@ -17,7 +17,7 @@ module tb_formal_assertions;
     wire [7:0] \पिन_दिश_संकेत ;
 
     \औपचारिक_सत्यापन_पीठिका  #(
-        .\नलिका_गम्भीरता (4)
+        .\नलिका_गम्भीरता (8)
     ) \सत्यापन_घटक  (
         .clk(clk),
         .rst_n(rst_n),
@@ -68,9 +68,20 @@ module tb_formal_assertions;
             $finish;
         end
 
-        // Pop 4 bytes from FIFO and verify emptiness
+        // Attempt illegal write while FIFO is full (must be ignored by !full guard)
+        @(posedge clk);
+        \सत्यापन_घटक .\नलिका_दत्त_निवेश  = 8'hEE;
+        \सत्यापन_घटक .\नलिका_लेखन_संकेत  = 1'b1;
+        @(posedge clk);
+        \सत्यापन_घटक .\नलिका_लेखन_संकेत  = 1'b0;
+
+        // Pop 4 bytes from FIFO and verify emptiness & no overflow overwrite
         for (\आवृत्ति_संख्या  = 0; \आवृत्ति_संख्या  < 4; \आवृत्ति_संख्या  = \आवृत्ति_संख्या  + 1) begin
             @(posedge clk);
+            if (\सत्यापन_घटक .\नलिका_दत्त_निर्गम  == 8'hEE) begin
+                $display("FAILED: नलिका पूर्ण लेखन रक्षण भङ्गः (FIFO overflow overwrite)");
+                $finish;
+            end
             \सत्यापन_घटक .\नलिका_पठन_संकेत  = 1'b1;
             @(posedge clk);
             \सत्यापन_घटक .\नलिका_पठन_संकेत  = 1'b0;

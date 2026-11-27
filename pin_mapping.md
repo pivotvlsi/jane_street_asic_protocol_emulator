@@ -31,8 +31,8 @@ This document specifies the exact physical pinout and signal routing for the **6
 | `uo_out[6]` | `Unused` | Output | Top-level Module | Unused (tied to 1'b0) |
 | `uo_out[7]` | `DBG_DOUT` | Output | Two-Wire Debug Controller | Serial Data Out for Two-Wire Debugger inspection (`dvitantri_shodhana`) |
 | **Bidirectional I/O Pins (`uio[7:0]`)** | | | | |
-| `uio[3:0]` | `PROTOCOL_BUS[3:0]`| Bidi | CPU Cores 0-5 | Active Protocol Bus: `uio[0]` (D+/TX/SDA), `uio[1]` (D-/RX/SCL), `uio[2]` (ETH RX), `uio[3]` (SPI CS) |
-| `uio[7:4]` | `Unused` | Bidi | Top-level Module | Unused / Reserved expansion |
+| `uio[3:0]` | `PROTOCOL_BUS[3:0]`| Bidi | CPU Cores 0-5 | Primary Protocol Bus: `uio[0]` (D+/TX/SDA/CAN_TX), `uio[1]` (D-/RX/SCL/CAN_RX), `uio[2]` (ETH RX), `uio[3]` (SPI MISO/TDO) |
+| `uio[7:4]` | `PROTOCOL_BUS[7:4]`| Bidi | CPU Cores 6-9 | Secondary 4-Bit Protocol Bus (`IO4..IO7`) for concurrent multi-protocol execution on Cores 6-9 |
 
 ---
 
@@ -61,7 +61,10 @@ There is no top-level multiplexer on `ui_in[2]`; both `spi_inst` and `dbg_ctrl` 
 | Protocol | `uio[0]` | `uio[1]` | `uio[2]` | `uio[3]` | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **UART** | `TX` | `RX` | - | - | Core 0/1 on RX, Core 2 on TX, Core 3 Parity |
-| **SPI Master** | `MOSI` | `MISO` | `SCLK` | `CS_N` | Full-Duplex Mode 0 |
+| **SPI Master (Modes 0–3)** | `CS_N` | `SCLK` | `MOSI` | `MISO` | Full-Duplex Modes 0, 1, 2, 3 (`CPOL/CPHA` selectable via firmware) |
+| **JTAG (IEEE 1149.1)** | `TCK` | `TMS` | `TDI` | `TDO` | 4-wire TAP Master (`jtag_master.asm`) |
+| **SWD (ARM Debug)** | `SWCLK` | `SWDIO` | - | - | Half-duplex bidirectional `SWDIO` via `PIN_DIR` turnaround |
+| **CAN 2.0A/B** | `CAN_TX` | `CAN_RX` | - | - | Digital interface to external CAN transceiver (`CANH`/`CANL`), 5-bit stuffing + CRC-15 |
 | **I2C** | `SDA` | `SCL` | - | - | Open-Drain via `pin_dir` toggling with `pin_out=0` |
 | **USB 1.1** | `D+` | `D-` | - | - | Low-Speed J/K states, SE0 and EOP (external 1.5kΩ pull-up on D-) |
 | **10BASE-T** | `TX+` | `TX-` | `RX` | - | Differential zero-skew TX (`uio[1:0]`); single-ended digital RX input (`uio[2]`) from external comparator/PHY |

@@ -1,0 +1,45 @@
+name: verify
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  differential-and-mutation:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install Icarus Verilog & Perl
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog perl python3
+
+      - name: Run Regression Suite
+        run: python3 regress/run_regression.py
+
+      - name: Run 10,000-Cycle Randomized Differential Verification
+        run: python3 verif/golden_model.py --seeds 20
+
+      - name: Run RTL Mutation / Broken-Design Campaign (10 Mutants)
+        run: python3 verif/run_mutations.py
+
+  formal-proofs:
+    runs-on: ubuntu-24.04
+    container:
+      image: hdl/sim:formal
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Run SymbiYosys Formal Proofs
+        run: |
+          cd formal
+          sby -f protocol_emulator.sby
+          cd competitor_reference
+          for f in *.sby; do
+            echo "=== Running $f ==="
+            sby -f "$f"
+          done

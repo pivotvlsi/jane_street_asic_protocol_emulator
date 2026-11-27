@@ -1,6 +1,6 @@
 # Verification Suite Guide
 
-This repository contains a fully automated master verification suite designed to assemble all custom firmware routines, compile and simulate the 6-Core ASIC using Icarus Verilog, and evaluate all protocol edge cases across 21 testbenches.
+This repository contains a fully automated master verification suite designed to assemble all custom firmware routines, compile and simulate the 6-Core ASIC using Icarus Verilog, and evaluate all protocol edge cases across 22 testbenches.
 
 ## Prerequisites
 To run the master verification script, ensure you have the following installed in your system PATH:
@@ -42,7 +42,7 @@ gtkwave test_1_7_uart_dual_core.vcd
 gtkwave uart_tx_basic.vcd
 ```
 
-## Test Suite Coverage (21 Tests)
+## Test Suite Coverage (22 Tests)
 * **UART (8 Tests):**
   * `test_1_1_uart_tx_basic`: Standard 8N1 transmission.
   * `test_1_2_uart_tx_dynamic_baud`: On-the-fly baud rate reconfiguration via `TIMER_L`.
@@ -70,3 +70,11 @@ gtkwave uart_tx_basic.vcd
   * `test_5_2_usb_rx`: Low-Speed (1.5 Mbps) 3-core pipelined RX (Line sampler $\rightarrow$ NRZI unstuffer $\rightarrow$ Deserializer/CRC) with exact bit center-sampling and EOP SE0 detection.
 * **Debug Controller (1 Test):**
   * `test_debug_controller`: Two-Wire Debug (`dvitantri_shodhana`) halt, resume, and register inspection across all 6 cores.
+* **Extended Protocols (1 Test):**
+  * `test_6_1_spi_modes_swd_can`: Verifies SPI Modes 1 & 3, ARM SWD (header + turnaround + ACK), and CAN 2.0 TX dominant SOF + 5-bit stuffing.
+
+## Differential Golden Model & Mutation Campaign
+To complement the directed protocol testbenches with rigorous architecture-level verification:
+* **Randomized Differential Co-Simulation (`verif/golden_model.py`):** Runs **10,000+ randomized cycles** (20 seeds × 500 cycles) comparing `cpu_core` + `fifo` + `timer` cycle-by-cycle (`PC`, `ACC`, `B`, `FLAGS`, `pin_out`, `pin_dir`, `TX_FIFO`) against an independent Python reference model (`0 mismatches`).
+* **Mutation / Broken-Design Campaign (`verif/run_mutations.py`):** Injects 10 RTL faults (FIFO overflow guard, empty/full flags, ALU carry/zero/sub/shift, branch inversion, stall bypass) and verifies **10/10 (100%) mutants killed**.
+* **Automated CI (`.github/workflows/verify.yaml`):** Runs differential testing, mutation testing, regression, and SymbiYosys formal proofs on every push.

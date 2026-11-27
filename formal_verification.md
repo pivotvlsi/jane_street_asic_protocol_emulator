@@ -49,12 +49,14 @@ Targeted in [`formal/formal_protocol_emulator.sv`](file:///c:/Users/rnish/vscode
 | Verification Tier | Engine / Framework | Target Coverage | Files / Path |
 | :--- | :--- | :--- | :--- |
 | **Formal Invariants (SVA)** | SymbiYosys (`smtbmc`) | Mathematical boundary proofs (FIFO underflow/overflow, debug isolation, state unreachable states) | `formal/protocol_emulator.sby`<br>`formal/formal_protocol_emulator.sv` |
+| **Differential Golden Model** | Python Golden Core vs. `iverilog` | 10,000+ randomized cycle-accurate comparisons (`PC`, `ACC`, `B`, `FLAGS`, `pin_out`, `pin_dir`, `TX_FIFO`) | `verif/golden_model.py`<br>`verif/tb_diff_cosim.v` |
+| **Mutation / Fault Injection** | Automated RTL Mutator | 10 deliberate RTL faults (FIFO guards, ALU flags/ops, branch polarity, stall bypass) — **10/10 killed (100%)** | `verif/run_mutations.py` |
 | **ASIC Integration (Cocotb)** | Python 3 + Icarus Verilog (`iverilog`) | 6-core reset, Two-Wire Debugger live halting/resuming, SPI slave register streaming, CRC accelerator parameter preloading | `test/test_cocotb_protocols.py` |
-| **Protocol Simulation Suite** | Icarus Verilog + Perl Test Runner | 21 protocol testbenches (UART, SPI, I2C, Ethernet, USB, Debug) covering jitter, noise, clock drift, multi-core pipelining | `tests/test_*.v`<br>`run_tests.pl` |
+| **Protocol Simulation Suite** | Icarus Verilog + Perl Test Runner | 22 protocol testbenches (UART, SPI Modes 0–3, I2C, Ethernet, USB, SWD, CAN 2.0, Debug) covering jitter, noise, clock drift, multi-core pipelining | `tests/test_*.v`<br>`run_tests.pl` |
 
 ---
 
-## 3. Protocol Test Suite Coverage (21 Verilog Testbenches)
+## 3. Protocol Test Suite Coverage (22 Verilog Testbenches)
 
 Detailed test scenarios automated via `perl run_tests.pl`:
 

@@ -36,6 +36,7 @@ The **6-Core Protocol Emulator** replaces rigid fixed-function hardware macros w
 | **UART** | Real-Time Parity Watchdog (`8E1`) | Up to 1.25 Mbps | 3 Cores: Core 0 (RX) $\rightarrow$ Core 1 (Framer) + Core 2 (Parity Checker) | **PASS** (`test_1_7`) |
 | **UART** | Clock Drift & Jitter Tolerance | $\pm 5\%$ frequency offset | Dual-Core 16x oversampling filter | **PASS** (`test_1_8`) |
 | **SPI** | Mode 0 (CPOL=0, CPHA=0) Full-Duplex Master | 1.25 Mbps – 2.5 Mbps | Single-Core concurrent MOSI shift-out & MISO sample-in over 4 wires (`uio[3:0]`) | **PASS** (`test_2_1`) |
+| **SPI** | Modes 1, 2, 3 (`CPOL/CPHA` All Modes) | 1.25 Mbps – 2.5 Mbps | Single-Core configurable clock polarity & phase (`spi_master_mode1/2/3.asm`) | **PASS** (`test_6_1`) |
 | **SPI** | Dynamic Clock Rate Scaling | Configurable via timer | Single-Core timer-based edge scheduling (`TIMER_L`) | Architecture Ready |
 | **SPI** | Full-Duplex Streaming Data Transfer | Simultaneous TX/RX | Single-Core concurrent Host `RX_FIFO` pop & `TX_FIFO` push per frame | **PASS** (`test_2_1`) |
 | **SPI** | Dual-Core Pipelined SPI Master | Up to 5.0 Mbps | Dual-Core: Core 0 (Clock & Pin Driver) $\leftrightarrow$ Core 1 (Serializer/Deserializer) | Architecture Ready |
@@ -54,7 +55,10 @@ The **6-Core Protocol Emulator** replaces rigid fixed-function hardware macros w
 | **10BASE-T** | Zero Cross-Skew Differential Pair | Cycle-matched drivers | Core 0 (`TX+` on `uio[0]`) & Core 1 (`TX-` on `uio[1]`) flip in exact sync | **PASS** (`test_4_1`) |
 | **10BASE-T** | Manchester Edge-Sampling RX | 10 Mbps line rate | 2 Cores: Core 4 (Edge Detector) $\rightarrow$ Core 5 (Deserializer & CRC) | **PASS** (`test_4_2`) |
 | **10BASE-T** | Simultaneous Full-Duplex | 10 Mbps concurrent TX/RX | 6 Cores: 4 Cores TX + 2 Cores RX operating simultaneously | **PASS** (`test_4_3`) |
-| **CRC Engine** | Universal Arbitrary CRC Generator | 50 MB/s (1 byte / cycle) | Hardware Galois LFSR supporting CRC-5 to CRC-32 (IEEE 802.3, etc.) | **PASS** (`test_4_3`) |
+| **CRC Engine** | Universal Arbitrary CRC Generator | 50 MB/s (1 byte / cycle) | Hardware Galois LFSR supporting CRC-5 to CRC-32 (IEEE 802.3, CAN-15, etc.) | **PASS** (`test_4_3`) |
+| **JTAG** | IEEE 1149.1 TAP Controller Master | Up to 5 Mbps | Single-Core 4-wire synchronous (`TCK`, `TMS`, `TDI`, `TDO` on `uio[3:0]`) | **PASS** (`test_cocotb`) |
+| **SWD** | ARM Serial Wire Debug Master | Up to 5 Mbps | Single-Core half-duplex (`SWCLK`, bidi `SWDIO` via `PIN_DIR` turnaround) | **PASS** (`test_6_1`) |
+| **CAN 2.0A/B** | Classical CAN TX/RX + CRC-15 | Up to 1 Mbps | 2-Core pipeline (`can_cpu0_tx_stuffer`, `can_cpu1_rx_unstuffer`) + external CAN transceiver | **PASS** (`test_6_1`) |
 
 ---
 
