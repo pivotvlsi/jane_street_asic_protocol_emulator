@@ -16,16 +16,16 @@
   "MACROS": {
     "RM_IHPSG13_1P_256x16_c2_bm_bist": {
       "instances": {
-        "sram_0": { "location": [273.12, 3.78], "orientation": "FS" },
-        "sram_1": { "location": [542.88, 3.78], "orientation": "FS" },
-        "sram_2": { "location": [812.64, 3.78], "orientation": "FS" },
-        "sram_3": { "location": [1082.40, 3.78], "orientation": "FS" },
-        "sram_4": { "location": [1352.16, 3.78], "orientation": "FS" },
-        "sram_5": { "location": [273.12, 544.32], "orientation": "N" },
-        "sram_6": { "location": [542.88, 544.32], "orientation": "N" },
-        "sram_7": { "location": [812.64, 544.32], "orientation": "N" },
-        "sram_8": { "location": [1082.40, 544.32], "orientation": "N" },
-        "sram_9": { "location": [1352.16, 544.32], "orientation": "N" }
+        "sram_0": { "location": [206.40, 3.78], "orientation": "FS" },
+        "sram_1": { "location": [521.28, 3.78], "orientation": "FS" },
+        "sram_2": { "location": [836.16, 3.78], "orientation": "FS" },
+        "sram_3": { "location": [1151.04, 3.78], "orientation": "FS" },
+        "sram_4": { "location": [1465.92, 3.78], "orientation": "FS" },
+        "sram_5": { "location": [206.40, 544.32], "orientation": "N" },
+        "sram_6": { "location": [521.28, 544.32], "orientation": "N" },
+        "sram_7": { "location": [836.16, 544.32], "orientation": "N" },
+        "sram_8": { "location": [1151.04, 544.32], "orientation": "N" },
+        "sram_9": { "location": [1465.92, 544.32], "orientation": "N" }
       },
       "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_256x16_c2_bm_bist.gds"],
       "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_256x16_c2_bm_bist.lef"],
