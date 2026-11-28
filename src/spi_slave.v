@@ -55,8 +55,30 @@ module spi_slave (
     reg [7:0] inst_high_byte;
     reg       is_inst_low;
 
+    // Stage 1: Registered command decode (cuts cmd_byte fanout & comb depth)
+    reg       dec_sram_wr;
+    reg       dec_rx_wr;
+    reg       dec_tx_rd;
+    reg       dec_crc_wr;
+    reg [9:0] dec_core_onehot;
+    reg       tx_bit0_ready;
+
     wire [7:0] cur_rx_byte = {shift_reg[6:0], spi_mosi};
-    wire [3:0] target_core = cmd_byte[3:0];
+    wire       cur_core_ok = (cur_rx_byte[3:0] <= 4'd9);
+    wire [9:0] cur_onehot  = cur_core_ok ? (10'd1 << cur_rx_byte[3:0]) : 10'd0;
+
+    // Pre-selected TX byte using one-hot mask (replaces variable index mux)
+    wire [7:0] tx_selected_byte =
+        ({8{dec_core_onehot[0]}} & tx_fifo_rdata_flat[7:0])   |
+        ({8{dec_core_onehot[1]}} & tx_fifo_rdata_flat[15:8])  |
+        ({8{dec_core_onehot[2]}} & tx_fifo_rdata_flat[23:16]) |
+        ({8{dec_core_onehot[3]}} & tx_fifo_rdata_flat[31:24]) |
+        ({8{dec_core_onehot[4]}} & tx_fifo_rdata_flat[39:32]) |
+        ({8{dec_core_onehot[5]}} & tx_fifo_rdata_flat[47:40]) |
+        ({8{dec_core_onehot[6]}} & tx_fifo_rdata_flat[55:48]) |
+        ({8{dec_core_onehot[7]}} & tx_fifo_rdata_flat[63:56]) |
+        ({8{dec_core_onehot[8]}} & tx_fifo_rdata_flat[71:64]) |
+        ({8{dec_core_onehot[9]}} & tx_fifo_rdata_flat[79:72]);
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -67,6 +89,12 @@ module spi_slave (
             is_cmd_phase <= 1'b1;
             inst_high_byte <= 8'd0;
             is_inst_low <= 1'b0;
+            dec_sram_wr <= 1'b0;
+            dec_rx_wr <= 1'b0;
+            dec_tx_rd <= 1'b0;
+            dec_crc_wr <= 1'b0;
+            dec_core_onehot <= 10'd0;
+            tx_bit0_ready <= 1'b0;
             spi_miso <= 1'b0;
             sram_waddr <= 8'd0;
             sram_wdata <= 16'd0;
@@ -87,6 +115,12 @@ module spi_slave (
                 is_cmd_phase <= 1'b1;
                 bit_cnt <= 3'd0;
                 is_inst_low <= 1'b0;
+                dec_sram_wr <= 1'b0;
+                dec_rx_wr <= 1'b0;
+                dec_tx_rd <= 1'b0;
+                dec_crc_wr <= 1'b0;
+                dec_core_onehot <= 10'd0;
+                tx_bit0_ready <= 1'b0;
             end else begin
                 if (sclk_rise) begin
                     shift_reg <= cur_rx_byte;
@@ -98,8 +132,15 @@ module spi_slave (
                             is_cmd_phase <= 1'b0;
                             is_inst_low <= 1'b0;
                             sram_waddr <= 8'hFF; // Increments to 0x00 on first word write
+                            dec_sram_wr <= (cur_rx_byte[7:4] == 4'h0) && cur_core_ok;
+                            dec_rx_wr   <= (cur_rx_byte[7:4] == 4'h1) && cur_core_ok;
+                            dec_tx_rd   <= (cur_rx_byte[7:4] == 4'h2) && cur_core_ok;
+                            dec_crc_wr  <= (cur_rx_byte[7:4] == 4'h6);
+                            dec_core_onehot <= cur_onehot;
+                            tx_bit0_ready <= (cur_rx_byte[7:4] == 4'h2) && cur_core_ok;
                         end else begin
-                            if (cmd_byte[7:4] == 4'h0 && target_core <= 4'd9) begin
+                            tx_bit0_ready <= dec_tx_rd;
+                            if (dec_sram_wr) begin
                                 // 16-bit SRAM instruction write (MSB then LSB)
                                 if (!is_inst_low) begin
                                     inst_high_byte <= cur_rx_byte;
@@ -107,31 +148,31 @@ module spi_slave (
                                 end else begin
                                     sram_wdata <= {inst_high_byte, cur_rx_byte};
                                     sram_waddr <= sram_waddr + 8'd1;
-                                    sram_we[target_core] <= 1'b1;
+                                    sram_we <= dec_core_onehot;
                                     is_inst_low <= 1'b0;
                                 end
-                            end else if (cmd_byte[7:4] == 4'h1 && target_core <= 4'd9) begin
+                            end else if (dec_rx_wr) begin
                                 rx_fifo_wdata <= cur_rx_byte;
-                                rx_fifo_we[target_core] <= 1'b1;
-                            end else if (cmd_byte[7:4] == 4'h6) begin
+                                rx_fifo_we <= dec_core_onehot;
+                            end else if (dec_crc_wr) begin
                                 chakriya_vinyasa_lekhana <= 1'b1;
                                 chakriya_vinyasa_panjika <= cmd_byte[3:0];
                                 chakriya_vinyasa_datta   <= cur_rx_byte;
                             end
                         end
+                    end else begin
+                        tx_bit0_ready <= 1'b0;
                     end
                 end
 
-                if (sclk_fall && !is_cmd_phase) begin
-                    if (cmd_byte[7:4] == 4'h2 && target_core <= 4'd9) begin
-                        if (bit_cnt == 3'd0) begin
-                            out_shift_reg <= {tx_fifo_rdata_flat[(target_core * 8) +: 7], 1'b0};
-                            spi_miso <= tx_fifo_rdata_flat[(target_core * 8) + 7];
-                            tx_fifo_re[target_core] <= 1'b1;
-                        end else begin
-                            spi_miso <= out_shift_reg[7];
-                            out_shift_reg <= {out_shift_reg[6:0], 1'b0};
-                        end
+                if (sclk_fall && !is_cmd_phase && dec_tx_rd) begin
+                    if (tx_bit0_ready) begin
+                        out_shift_reg <= {tx_selected_byte[6:0], 1'b0};
+                        spi_miso <= tx_selected_byte[7];
+                        tx_fifo_re <= dec_core_onehot;
+                    end else begin
+                        spi_miso <= out_shift_reg[7];
+                        out_shift_reg <= {out_shift_reg[6:0], 1'b0};
                     end
                 end
             end

@@ -33,23 +33,20 @@ module tt_um_protocol_emulator (
     wire _unused_ui_inputs = &{ui_in[7:4], ena, 1'b0};
 
     // ------------------------------------------------------------------------
-    // Punahsthapana Vriksha (2-Stage Reset Synchronizer)
+    // Punahsthapana Vriksha (2-Stage Reset Synchronizer: 11 kept 2nd-stage FFs)
     // ------------------------------------------------------------------------
     reg punahsthapana_samakalana_prathama;
-    reg punahsthapana_samakalana_dvitaya;
+    (* keep = "true" *) reg rst_n_paridhi;
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             punahsthapana_samakalana_prathama <= 1'b0;
-            punahsthapana_samakalana_dvitaya  <= 1'b0;
+            rst_n_paridhi                     <= 1'b0;
         end else begin
             punahsthapana_samakalana_prathama <= 1'b1;
-            punahsthapana_samakalana_dvitaya  <= punahsthapana_samakalana_prathama;
+            rst_n_paridhi                     <= punahsthapana_samakalana_prathama;
         end
     end
-
-    wire rst_n_samakalita = punahsthapana_samakalana_dvitaya;
-    (* keep = "true" *) wire rst_n_paridhi = rst_n_samakalita;
 
     // ------------------------------------------------------------------------
     // SPI Slave Loader & Router (10 Cores)
@@ -174,42 +171,33 @@ module tt_um_protocol_emulator (
     end
 
     // ------------------------------------------------------------------------
-    // 10 Generated Core + SRAM + FIFO + Timer Subsystems
+    // Flat SRAM Buses & 10 Generated Core + FIFO + Timer Subsystems
     // ------------------------------------------------------------------------
+    wire        sram_men_bus  [0:9];
+    wire        sram_wr_bus   [0:9];
+    wire        sram_ren_bus  [0:9];
+    wire [7:0]  sram_addr_bus [0:9];
+    wire [15:0] sram_dout_bus [0:9];
+
     genvar k;
     generate
         for (k = 0; k < NUM_CORES; k = k + 1) begin : core_gen
-            (* keep = "true" *) wire rst_n_k = rst_n_samakalita;
+            (* keep = "true" *) reg rst_n_k;
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) rst_n_k <= 1'b0;
+                else        rst_n_k <= punahsthapana_samakalana_prathama;
+            end
             wire core_run = ~dbg_halt[k];
 
             wire [7:0]  pc_fetch;
             wire        inst_ren;
-            wire [15:0] inst_word;
+            wire [15:0] inst_word = sram_dout_bus[k];
 
             wire sram_wr   = sram_we[k];
-            wire sram_men  = sram_wr || inst_ren;
-            wire sram_ren  = ~sram_wr && inst_ren;
-            wire [7:0]  sram_addr = sram_wr ? sram_waddr : pc_fetch;
-
-            RM_IHPSG13_1P_256x16_c2_bm_bist sram (
-                .A_CLK      (clk),
-                .A_MEN      (sram_men),
-                .A_WEN      (sram_wr),
-                .A_REN      (sram_ren),
-                .A_ADDR     (sram_addr),
-                .A_DIN      (sram_wdata),
-                .A_DLY      (1'b1),
-                .A_DOUT     (inst_word),
-                .A_BM       (16'hFFFF),
-                .A_BIST_CLK (1'b0),
-                .A_BIST_EN  (1'b0),
-                .A_BIST_MEN (1'b0),
-                .A_BIST_WEN (1'b0),
-                .A_BIST_REN (1'b0),
-                .A_BIST_ADDR(8'd0),
-                .A_BIST_DIN (16'd0),
-                .A_BIST_BM  (16'd0)
-            );
+            assign sram_wr_bus[k]   = sram_wr;
+            assign sram_men_bus[k]  = sram_wr || inst_ren;
+            assign sram_ren_bus[k]  = ~sram_wr && inst_ren;
+            assign sram_addr_bus[k] = sram_wr ? sram_waddr : pc_fetch;
 
             wire [7:0] rx_rdata;
             wire       rx_full;
@@ -299,6 +287,28 @@ module tt_um_protocol_emulator (
             );
         end
     endgenerate
+
+    // ------------------------------------------------------------------------
+    // Flat 10x RM_IHPSG13_1P_256x16_c2_bm_bist SRAM Instances (no [] in names)
+    // ------------------------------------------------------------------------
+    `define INST_SRAM(IDX, INST_NAME) \
+        RM_IHPSG13_1P_256x16_c2_bm_bist INST_NAME ( \
+            .A_CLK(clk), .A_MEN(sram_men_bus[IDX]), .A_WEN(sram_wr_bus[IDX]), .A_REN(sram_ren_bus[IDX]), \
+            .A_ADDR(sram_addr_bus[IDX]), .A_DIN(sram_wdata), .A_DLY(1'b1), .A_DOUT(sram_dout_bus[IDX]), \
+            .A_BM(16'hFFFF), .A_BIST_CLK(1'b0), .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0), \
+            .A_BIST_REN(1'b0), .A_BIST_ADDR(8'd0), .A_BIST_DIN(16'd0), .A_BIST_BM(16'd0) \
+        );
+    `INST_SRAM(0, sram_0)
+    `INST_SRAM(1, sram_1)
+    `INST_SRAM(2, sram_2)
+    `INST_SRAM(3, sram_3)
+    `INST_SRAM(4, sram_4)
+    `INST_SRAM(5, sram_5)
+    `INST_SRAM(6, sram_6)
+    `INST_SRAM(7, sram_7)
+    `INST_SRAM(8, sram_8)
+    `INST_SRAM(9, sram_9)
+    `undef INST_SRAM
 
     // ------------------------------------------------------------------------
     // Two-Wire Debugger (10-Core Readout Mux)
