@@ -69,9 +69,9 @@ module \औपचारिक_सत्यापन_पीठिका  #(
     // ------------------------------------------------------------------------
     // २. नलिका (FIFO) औपचारिक-प्रतिरूपम् (FIFO Verification Component)
     // ------------------------------------------------------------------------
-    reg [7:0] \नलिका_दत्त_निवेश ;
-    reg       \नलिका_लेखन_संकेत ;
-    reg       \नलिका_पठन_संकेत ;
+    (* anyseq *) reg [7:0] \नलिका_दत्त_निवेश ;
+    (* anyseq *) reg       \नलिका_लेखन_संकेत ;
+    (* anyseq *) reg       \नलिका_पठन_संकेत ;
     wire [7:0] \नलिका_दत्त_निर्गम ;
     wire      \नलिका_रिक्ता_संकेत ;
     wire      \नलिका_पूर्णा_संकेत ;
@@ -87,8 +87,14 @@ module \औपचारिक_सत्यापन_पीठिका  #(
         .full(\नलिका_पूर्णा_संकेत )
     );
 
-    // Track FIFO abstract depth count
-    reg [4:0] \अपेक्षित_नलिका_संख्या ;
+    // Track FIFO abstract depth count & initial reset assumption for BMC/k-induction
+    reg       \पूर्व_चक्र_वैध  = 1'b0;
+    reg [4:0] \अपेक्षित_नलिका_संख्या  = 5'd0;
+
+    always @(*) begin
+        if (!\पूर्व_चक्र_वैध )
+            assume (!rst_n);
+    end
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -101,15 +107,16 @@ module \औपचारिक_सत्यापन_पीठिका  #(
             endcase
 
             // SVA Assertions (Yosys formal syntax)
-            // Assert FIFO empty matches expected count == 0
+            assert (\अपेक्षित_नलिका_संख्या  <= \नलिका_गम्भीरता );
+            assert (\अपेक्षित_नलिका_संख्या  == \नलिका_परीक्षण_घटक .count);
             assert (\नलिका_रिक्ता_संकेत  == (\अपेक्षित_नलिका_संख्या  == 5'd0));
-
-            // Assert FIFO full matches expected count == DEPTH
             assert (\नलिका_पूर्णा_संकेत  == (\अपेक्षित_नलिका_संख्या  == \नलिका_गम्भीरता ));
-
-            // Assert empty and full are mutually exclusive for DEPTH > 0
             assert (!(\नलिका_रिक्ता_संकेत  && \नलिका_पूर्णा_संकेत ));
         end
+    end
+
+    always @(posedge clk) begin
+        \पूर्व_चक्र_वैध  <= 1'b1;
     end
 
 endmodule
