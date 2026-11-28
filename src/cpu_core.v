@@ -112,6 +112,8 @@ module cpu_core (
             skid_inst  <= 16'h6000;
             acc        <= 8'd0;
             b_reg      <= 8'd0;
+            r2         <= 8'd0;
+            r3         <= 8'd0;
             flag_zero  <= 1'b0;
             flag_carry <= 1'b0;
             pin_out    <= 4'd0;

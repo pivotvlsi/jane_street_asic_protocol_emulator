@@ -100,18 +100,15 @@ module \औपचारिक_सत्यापन_पीठिका  #(
                 default: \अपेक्षित_नलिका_संख्या  <= \अपेक्षित_नलिका_संख्या ;
             endcase
 
-            // SVA Assertions
+            // SVA Assertions (Yosys formal syntax)
             // Assert FIFO empty matches expected count == 0
-            assert (\नलिका_रिक्ता_संकेत  == (\अपेक्षित_नलिका_संख्या  == 3'd0))
-                else $error("औपचारिक प्रमादः नलिका रिक्ता संकेत असङ्गतिः");
+            assert (\नलिका_रिक्ता_संकेत  == (\अपेक्षित_नलिका_संख्या  == 5'd0));
 
             // Assert FIFO full matches expected count == DEPTH
-            assert (\नलिका_पूर्णा_संकेत  == (\अपेक्षित_नलिका_संख्या  == \नलिका_गम्भीरता ))
-                else $error("औपचारिक प्रमादः नलिका पूर्णा संकेत असङ्गतिः");
+            assert (\नलिका_पूर्णा_संकेत  == (\अपेक्षित_नलिका_संख्या  == \नलिका_गम्भीरता ));
 
             // Assert empty and full are mutually exclusive for DEPTH > 0
-            assert (!(\नलिका_रिक्ता_संकेत  && \नलिका_पूर्णा_संकेत ))
-                else $error("औपचारिक प्रमादः नलिका युगपद् रिक्ता पूर्णा च");
+            assert (!(\नलिका_रिक्ता_संकेत  && \नलिका_पूर्णा_संकेत ));
         end
     end
 

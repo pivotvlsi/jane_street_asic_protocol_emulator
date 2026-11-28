@@ -38,8 +38,8 @@
   },
 
   "PDN_MACRO_CONNECTIONS": [
-    ".*sram VPWR VGND VDD! VSS!",
-    ".*sram VPWR VGND VDDARRAY! VSS!"
+    ".*sram.* VPWR VGND VDD! VSS!",
+    ".*sram.* VPWR VGND VDDARRAY! VSS!"
   ],
 
   "PDN_CFG": "dir::pdn_cfg.tcl",
