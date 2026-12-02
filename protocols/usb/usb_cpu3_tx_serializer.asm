@@ -9,7 +9,7 @@ START:
     // Check if EOP marker (0xFE)
     LOADIB 254
     LOAD R2
-    SUB B
+    SUB
     JMPNZ EOP_NOT_MATCH
     JMP SEND_EOP
 EOP_NOT_MATCH:
@@ -22,14 +22,14 @@ WAIT_CPU2:
     LOAD FLAGS
     STORE B
     LOADI 4            // SHARED_0 Valid mask (Bit 2)
-    AND B
+    AND
     JMPNZ WAIT_CPU2
     
     // Extract LSB
     LOAD R2
     STORE B
     LOADI 1
-    AND B
+    AND
     STORE SHARED_0     // Push to CPU 2
     
     // Shift R2 right
@@ -41,7 +41,7 @@ WAIT_CPU2:
     LOADI 1
     STORE B
     LOAD R3
-    SUB B
+    SUB
     STORE R3
     
     JMPNZ BIT_LOOP
@@ -52,7 +52,7 @@ WAIT_CPU2_EOP:
     LOAD FLAGS
     STORE B
     LOADI 4            // SHARED_0 Valid mask (Bit 2)
-    AND B
+    AND
     JMPNZ WAIT_CPU2_EOP
     
     LOADI 2            // EOP

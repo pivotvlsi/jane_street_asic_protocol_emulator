@@ -1,5 +1,5 @@
 // ==========================================
-// SPI Master (Mode 3: CPOL=1, CPHA=1)
+// SPI Master (Mode 3: CPOL=1, CPHA=1) (v2-sram-10core)
 // Pin 0 (CS_N), Pin 1 (SCK idle HIGH), Pin 2 (MOSI), Pin 3 (MISO)
 // CPHA=1: Shift MOSI on leading (falling) edge, sample MISO on trailing (rising) edge
 // ==========================================
@@ -10,8 +10,6 @@ INIT:
     SET1 0             // CS_N = 1
     SET1 1             // SCK  = 1 (CPOL=1)
     SET0 2             // MOSI = 0
-    LOADI 1
-    STORE R7
 
 MAIN_LOOP:
     LOAD RX_FIFO
@@ -20,11 +18,10 @@ MAIN_LOOP:
     LOADI 8
     STORE R3
     LOADI 0
-    STORE R4
+    STORE SHARED_0
 
 BIT_LOOP:
-    // Leading edge (falling): SCK = 0, then setup MOSI
-    SET0 1
+    SET0 1             // Leading edge (falling): SCK = 0
     LOAD R2
     SHL
     STORE R2
@@ -44,11 +41,10 @@ WAIT_L:
     LOAD TIMER_L
     JMPNZ WAIT_L
 
-    // Trailing edge (rising): SCK = 1, then sample MISO
-    SET1 1
-    LOAD R4
+    SET1 1             // Trailing edge (rising): SCK = 1, sample MISO
+    LOAD SHARED_0
     SHL
-    STORE R4
+    STORE SHARED_0
     LOAD PIN_STATE
     LOADIB 8
     AND
@@ -56,11 +52,10 @@ WAIT_L:
     JMP CLK_HIGH_WAIT
 
 SAMPLE_ONE:
-    LOAD R7
-    STORE B
-    LOAD R4
+    LOAD SHARED_0
+    LOADIB 1
     ADD
-    STORE R4
+    STORE SHARED_0
 
 CLK_HIGH_WAIT:
     LOADI 4
@@ -69,15 +64,14 @@ WAIT_H:
     LOAD TIMER_L
     JMPNZ WAIT_H
 
-    LOAD R7
-    STORE B
     LOAD R3
+    LOADIB 1
     SUB
     STORE R3
     JMPNZ BIT_LOOP
 
 TRANSFER_DONE:
     SET1 0             // CS_N = 1
-    LOAD R4
+    LOAD SHARED_0
     STORE TX_FIFO
     JMP MAIN_LOOP

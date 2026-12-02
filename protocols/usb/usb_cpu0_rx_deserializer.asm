@@ -18,7 +18,7 @@ BIT_LOOP:
 
     // Check if EOP token (2)
     LOADI 2
-    SUB B
+    SUB
     JMPNZ ACCUMULATE_BIT
 
     // EOP reached before byte finished: restart packet
@@ -38,14 +38,14 @@ SHIFT_ACC:
     STORE B
     LOAD R2
     SHR
-    ADD B
+    ADD
     STORE R2
 
     // Decrement bit counter
     LOADI 1
     STORE B
     LOAD R3
-    SUB B
+    SUB
     STORE R3
     JMPNZ BIT_LOOP
 

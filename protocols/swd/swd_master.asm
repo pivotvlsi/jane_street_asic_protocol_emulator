@@ -1,5 +1,5 @@
 // ==========================================
-// ARM SWD (Serial Wire Debug) Master
+// ARM SWD (Serial Wire Debug) Master (v2-sram-10core)
 // Pin 0 (SWCLK) - Output, Pin 1 (SWDIO) - Bidirectional
 // Host sends 8-bit SWD Request Header via RX_FIFO (LSB first),
 // core clocks turnaround + 3-bit ACK back to TX_FIFO.
@@ -10,8 +10,6 @@ INIT:
     STORE PIN_DIR
     SET0 0             // SWCLK = 0
     SET0 1             // SWDIO = 0
-    LOADI 1
-    STORE R7
 
 MAIN_LOOP:
     LOAD RX_FIFO       // Get 8-bit SWD header byte
@@ -34,9 +32,8 @@ TX_CLK:
     SET1 0             // SWCLK rising
     NOP
     SET0 0             // SWCLK falling
-    LOAD R7
-    STORE B
     LOAD R3
+    LOADIB 1
     SUB
     STORE R3
     JMPNZ TX_BIT
@@ -48,36 +45,34 @@ TX_CLK:
     NOP
     SET0 0
 
-    // Sample 3-bit ACK (LSB first into R4)
+    // Sample 3-bit ACK (LSB first into SHARED_0)
     LOADI 3
     STORE R3
     LOADI 0
-    STORE R4
+    STORE SHARED_0
 ACK_BIT:
     SET1 0             // SWCLK rising
-    LOAD R4
+    LOAD SHARED_0
     SHR
-    STORE R4
+    STORE SHARED_0
     LOAD PIN_STATE
     LOADIB 2           // Mask Pin 1
     AND
     JMPNZ ACK_ONE
     JMP ACK_NEXT
 ACK_ONE:
-    LOADI 4            // Set bit 2 of 3-bit ACK
-    STORE B
-    LOAD R4
+    LOAD SHARED_0
+    LOADIB 4           // Set bit 2 of 3-bit ACK
     ADD
-    STORE R4
+    STORE SHARED_0
 ACK_NEXT:
     SET0 0             // SWCLK falling
-    LOAD R7
-    STORE B
     LOAD R3
+    LOADIB 1
     SUB
     STORE R3
     JMPNZ ACK_BIT
 
-    LOAD R4
+    LOAD SHARED_0
     STORE TX_FIFO      // Return 3-bit ACK to host
     JMP MAIN_LOOP

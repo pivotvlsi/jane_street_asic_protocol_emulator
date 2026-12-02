@@ -1,6 +1,6 @@
-# Detailed Pin Mapping and Hardware Interface
+# Detailed Pin Mapping and Hardware Interface (`v2-sram-10core`)
 
-This document specifies the exact physical pinout and signal routing for the **6-Core Protocol Emulator ASIC** mapped to the 24 standard user I/O pins of the Tiny Tapeout framework on IHP 130nm CMOS5L (`ihp-sg13cmos5l`).
+This document specifies the physical pinout and bus multiplexing for the **10-Core Pipelined SRAM Protocol Emulator ASIC** ([`tt_um_protocol_emulator.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/tt_um_protocol_emulator.v)) mapped to Tiny Tapeout on **IHP 130 nm CMOS5L (`ihp-sg13cmos5l`)**.
 
 ---
 
@@ -9,62 +9,53 @@ This document specifies the exact physical pinout and signal routing for the **6
 | Tiny Tapeout Pin | Signal Name | Direction | Connected To | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | **System Pins** | | | | |
-| `clk` | `clk` | Input | All Internal Blocks | Main System Clock (50 MHz signoff) |
-| `rst_n` | `rst_n` | Input | All Internal Blocks | Active-Low Asynchronous Global Reset |
-| `ena` | `ena` | Input | Top-level Module | Module Enable (Tiny Tapeout power gating signal) |
+| `clk` | `clk` | Input | All Internal Blocks | Main System Clock (50 MHz target / `CLOCK_PERIOD = 20 ns`) |
+| `rst_n` | `rst_n` | Input | `punahsthapana_samakalana_prathama` | Active-Low Asynchronous Reset (2-stage sync + per-core reset FFs) |
+| `ena` | `ena` | Input | Top-level Module | Tiny Tapeout module enable |
 | **Dedicated Inputs (`ui_in[7:0]`)** | | | | |
-| `ui_in[0]` | `SPI_CS` | Input | Hardware SPI Slave | Active-Low Chip Select for instruction RAM & FIFO loading |
-| `ui_in[1]` | `SPI_SCLK` | Input | Hardware SPI Slave | High-Speed SPI Clock from host MCU (RP2040) |
-| `ui_in[2]` | `SPI_MOSI / DBG_DIN` | Input | SPI Slave & Debug Controller | Shared serial data input: sampled by `spi_inst` on `SPI_SCLK` (`ui_in[1]`) when `SPI_CS=0`; sampled by `dbg_ctrl` on `DBG_SCLK` (`ui_in[3]`) |
-| `ui_in[3]` | `DBG_SCLK` | Input | Two-Wire Debug Controller | Dedicated Serial Clock for Two-Wire Debugger (`dvitantri_shodhana`). Must remain idle (`0`) during SPI transfers (`SPI_CS=0`) |
-| `ui_in[4]` | `Unused` | Input | Top-level Module | Unused in tapeout silicon (`tt_um_protocol_emulator.v`); used as `cpu0_run` in legacy simulation wrapper `rtl/top.v` |
-| `ui_in[5]` | `Unused` | Input | Top-level Module | Unused in tapeout silicon (`tt_um_protocol_emulator.v`); used as `cpu1_run` in legacy simulation wrapper `rtl/top.v` |
-| `ui_in[6]` | `Unused` | Input | Top-level Module | Unused in tapeout silicon (`tt_um_protocol_emulator.v`); used as `cpu2_run` in legacy simulation wrapper `rtl/top.v` |
-| `ui_in[7]` | `Unused` | Input | Top-level Module | Unused in tapeout silicon (`tt_um_protocol_emulator.v`); used as `cpu3_run` in legacy simulation wrapper `rtl/top.v` |
+| `ui_in[0]` | `SPI_CS` | Input | [`spi_slave.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/spi_slave.v) | Active-Low Chip Select for SRAM (`0x00..0x09`), FIFOs (`0x10..0x29`), and CRC (`0x60..0x6F`) |
+| `ui_in[1]` | `SPI_SCLK` | Input | [`spi_slave.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/spi_slave.v) | Mode 0 SPI Clock from host MCU (RP2040) |
+| `ui_in[2]` | `SPI_MOSI / DBG_DIN` | Input | `spi_inst` & `dbg_ctrl` | Shared serial input: sampled by `spi_inst` on `SPI_SCLK` when `SPI_CS = 0`; sampled by `dbg_ctrl` on `DBG_SCLK` |
+| `ui_in[3]` | `DBG_SCLK` | Input | [`dvitantri_shodhana.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/dvitantri_shodhana.v) | Serial Clock for Two-Wire Debugger (hold `0` during active SPI transactions) |
+| `ui_in[7:4]` | `Unused` | Input | Top-level tie-off | Unused (`_unused_ui_inputs`) |
 | **Dedicated Outputs (`uo_out[7:0]`)** | | | | |
-| `uo_out[0]` | `SPI_MISO` | Output | Hardware SPI Slave | Master-In-Slave-Out line for reading back CPU RX FIFOs |
-| `uo_out[1]` | `INTERRUPT` | Output | Global Flag OR | Global Interrupt Notification (Active-High when any core asserts flag/data) |
-| `uo_out[2]` | `Unused` | Output | Top-level Module | Unused (tied to 1'b0) |
-| `uo_out[3]` | `Unused` | Output | Top-level Module | Unused (tied to 1'b0) |
-| `uo_out[4]` | `Unused` | Output | Top-level Module | Unused (tied to 1'b0) |
-| `uo_out[5]` | `Unused` | Output | Top-level Module | Unused (tied to 1'b0) |
-| `uo_out[6]` | `Unused` | Output | Top-level Module | Unused (tied to 1'b0) |
-| `uo_out[7]` | `DBG_DOUT` | Output | Two-Wire Debug Controller | Serial Data Out for Two-Wire Debugger inspection (`dvitantri_shodhana`) |
+| `uo_out[0]` | `SPI_MISO` | Output | [`spi_slave.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/spi_slave.v) | Serial output for reading Core `0..9` `TX_FIFO` (`0x20..0x29`) |
+| `uo_out[1]` | `INTERRUPT` | Output | Global Flag OR | Active-High when any core has `tx_overrun`, non-empty `RX_FIFO`, or non-empty `TX_FIFO` |
+| `uo_out[6:2]` | `Unused` | Output | Top-level constant | Driven to `5'b00000` |
+| `uo_out[7]` | `DBG_DOUT` | Output | [`dvitantri_shodhana.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/dvitantri_shodhana.v) | Serial data out for Two-Wire Debugger inspection |
 | **Bidirectional I/O Pins (`uio[7:0]`)** | | | | |
-| `uio[3:0]` | `PROTOCOL_BUS[3:0]`| Bidi | CPU Cores 0-5 | Primary Protocol Bus: `uio[0]` (D+/TX/SDA/CAN_TX), `uio[1]` (D-/RX/SCL/CAN_RX), `uio[2]` (ETH RX), `uio[3]` (SPI MISO/TDO) |
-| `uio[7:4]` | `PROTOCOL_BUS[7:4]`| Bidi | CPU Cores 6-9 | Secondary 4-Bit Protocol Bus (`IO4..IO7`) for concurrent multi-protocol execution on Cores 6-9 |
+| `uio[3:0]` | `PROTOCOL_BUS_LO[3:0]` | Bidi | Cores `0..5` | Lower 4-bit protocol bus (`core_pin_dir[0..5]`, `core_pin_out[0..5]`) |
+| `uio[7:4]` | `PROTOCOL_BUS_HI[3:0]` | Bidi | Cores `6..9` | Upper 4-bit protocol bus (`core_pin_dir[6..9]`, `core_pin_out[6..9]`) |
 
 ---
 
-## 2. Bidirectional Pin Sharing Architecture
+## 2. Split Bidirectional Pin Sharing Architecture
 
-All 8 bidirectional pins (`uio[7:0]`) are connected to all 6 cores:
-* **Output Direction (`uio_oe[7:0]`):** Calculated as a logical OR across all six core direction registers:
-  $$\text{uio\_oe}[7:0] = \bigvee_{k=0}^{5} \text{cpu}k\text{\_pin\_dir}$$
-* **Output Data (`uio_out[7:0]`):** Each core's output data is masked by its direction before logical OR:
-  $$\text{safe\_out}_k = \text{cpu}k\text{\_pin\_dir} \ \& \ \text{cpu}k\text{\_pin\_out}$$
-  $$\text{uio\_out}[7:0] = \bigvee_{k=0}^{5} \text{safe\_out}_k$$
-* **Input Data (`uio_in[7:0]`):** Broadcast simultaneously to all six cores. Any core can read the live line state at any cycle via `LOAD PIN_STATE`. All 6 cores are controlled and halted/resumed via the Two-Wire Debugger (`dvitantri_shodhana`).
+The 8 bidirectional pins (`uio[7:0]`) are partitioned cleanly into **two isolated 4-bit domains** in [`tt_um_protocol_emulator.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/tt_um_protocol_emulator.v#L336-L354):
+
+* **Lower Domain (`uio[3:0]`, Cores 0–5):**
+  $$\text{uio\_oe}[3:0] = \bigvee_{k=0}^{5} \text{core\_pin\_dir}[k], \qquad \text{uio\_out}[3:0] = \bigvee_{k=0}^{5} (\text{core\_pin\_dir}[k] \ \& \ \text{core\_pin\_out}[k])$$
+* **Upper Domain (`uio[7:4]`, Cores 6–9):**
+  $$\text{uio\_oe}[7:4] = \bigvee_{k=6}^{9} \text{core\_pin\_dir}[k], \qquad \text{uio\_out}[7:4] = \bigvee_{k=6}^{9} (\text{core\_pin\_dir}[k] \ \& \ \text{core\_pin\_out}[k])$$
+* **Input Broadcast:** Cores `0..5` read `uio_in[3:0]` and Cores `6..9` read `uio_in[7:4]` via `LOAD PIN_STATE` (`0x6`), allowing both pin clusters to run independent protocols simultaneously without interfering.
 
 ### Shared `ui_in[2]` (`SPI_MOSI` / `DBG_DIN`) Ownership & Mutual Exclusion
-There is no top-level multiplexer on `ui_in[2]`; both `spi_inst` and `dbg_ctrl` connect to `ui_in[2]` directly and rely on **host-enforced clock/chip-select separation**:
-* **SPI Phase:** Host asserts `ui_in[0] = 0` (`SPI_CS`) and clocks `ui_in[1]` (`SPI_SCLK`) while holding `ui_in[3] = 0` (`DBG_SCLK` idle). Because `dvitantri_shodhana` only shifts on `DBG_SCLK` edges, it ignores `ui_in[2]` while `DBG_SCLK` is static.
-* **Debug Phase:** Host holds `ui_in[0] = 1` (`SPI_CS` inactive) and clocks `ui_in[3]` (`DBG_SCLK`). In [spi_slave.v](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/spi_slave.v#L213-L216), `spi_cs == 1` resets `bit_cnt` and locks out SPI state updates.
-* **Hardware Caveat:** `dbg_ctrl` is not gated by `spi_cs` in [tt_um_protocol_emulator.v](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/tt_um_protocol_emulator.v#L21-L22), so the host must never toggle `DBG_SCLK` (`ui_in[3]`) during an active SPI transaction (`SPI_CS = 0`).
+Both `spi_inst` and `dbg_ctrl` sample `ui_in[2]` and rely on **host-enforced clock/CS separation**:
+* **SPI Phase:** Assert `ui_in[0] = 0` (`SPI_CS`) and clock `ui_in[1]` (`SPI_SCLK`) while keeping `ui_in[3] = 0` (`DBG_SCLK` idle).
+* **Debug Phase:** Hold `ui_in[0] = 1` (`SPI_CS` inactive) and clock `ui_in[3]` (`DBG_SCLK`). In [`spi_slave.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/spi_slave.v#L114-L123), `spi_cs == 1` resets `bit_cnt` and phase state.
 
 ---
 
-## 3. Protocol Pin Mapping Reference (Mode-Multiplexed)
+## 3. Protocol Pin Mapping Reference (Per 4-Bit Cluster Bus)
 
-> **Protocol-Mode Pin Multiplexing:** `uio[3:0]` are dynamically shared across protocols depending on which firmware image is loaded into instruction RAM over SPI. Only one protocol (or non-overlapping pin subset) may actively drive a given `uio[k]` pin at a time.
-
-| Protocol | `uio[0]` | `uio[1]` | `uio[2]` | `uio[3]` | Notes |
+| Protocol | `pin[0]` (`uio[0]`/`[4]`) | `pin[1]` (`uio[1]`/`[5]`) | `pin[2]` (`uio[2]`/`[6]`) | `pin[3]` (`uio[3]`/`[7]`) | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **UART** | `TX` | `RX` | - | - | Core 0/1 on RX, Core 2 on TX, Core 3 Parity |
-| **SPI Master (Modes 0–3)** | `CS_N` | `SCLK` | `MOSI` | `MISO` | Full-Duplex Modes 0, 1, 2, 3 (`CPOL/CPHA` selectable via firmware) |
-| **JTAG (IEEE 1149.1)** | `TCK` | `TMS` | `TDI` | `TDO` | 4-wire TAP Master (`jtag_master.asm`) |
+| **UART** | `TX` | `RX` | - | - | Full-duplex across two cores (tested on Cores 0–5 & 6–9) |
+| **SPI Master (Modes 0–3)** | `CS_N` | `SCLK` | `MOSI` | `MISO` | Full-duplex 4-wire master (`SET0`/`SET1` + `PIN_STATE`) |
+| **Manchester TX** | `MAN_TX` | `MAN_N` | - | - | Differential or single-ended Manchester output |
+| **JTAG (IEEE 1149.1)** | `TCK` | `TMS` | `TDI` | `TDO` | 4-wire TAP Master (`protocols/jtag/jtag_master.asm`) |
 | **SWD (ARM Debug)** | `SWCLK` | `SWDIO` | - | - | Half-duplex bidirectional `SWDIO` via `PIN_DIR` turnaround |
-| **CAN 2.0A/B** | `CAN_TX` | `CAN_RX` | - | - | Digital interface to external CAN transceiver (`CANH`/`CANL`), 5-bit stuffing + CRC-15 |
-| **I2C** | `SDA` | `SCL` | - | - | Open-Drain via `pin_dir` toggling with `pin_out=0` |
-| **USB 1.1** | `D+` | `D-` | - | - | Low-Speed J/K states, SE0 and EOP (external 1.5kΩ pull-up on D-) |
-| **10BASE-T** | `TX+` | `TX-` | `RX` | - | Differential zero-skew TX (`uio[1:0]`); single-ended digital RX input (`uio[2]`) from external comparator/PHY |
+| **CAN 2.0A/B** | `CAN_TX` | `CAN_RX` | - | - | External CAN transceiver interface |
+| **I2C** | `SDA` | `SCL` | - | - | Open-drain via `PIN_DIR` toggling with `pin_out = 0` |
+| **USB 1.1 Low-Speed** | `D+` | `D-` | - | - | External 1.5 kOhm pull-up on `D-` |
+| **10BASE-T Ethernet** | `TX+` | `TX-` | `RX` | - | Requires external line driver + RX comparator/PHY |

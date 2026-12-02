@@ -1,89 +1,82 @@
-# Protocol Emulator ISA Specification (Final - Load/Store Architecture)
+# Protocol Emulator ISA Specification (`v2-sram-10core`)
 
-To achieve the absolute highest code density and the simplest possible hardware decoder, this ISA uses a **Load/Store Accumulator Architecture** built entirely on 1-nibble and 2-nibble instructions.
-
-This allows the FSM to use 4-bit addresses (giving access to 16 memory-mapped registers). The **Program Counter (PC) is 7 bits**, meaning it can address up to 128 individual nibbles (64 Bytes total) of instruction memory per FSM.
-
-## Instruction Decoder Logic
-The hardware decodes instructions based on the 4-bit opcode:
-* `0xxx` (Opcodes `0` to `7`): **1-Nibble Instruction** (4 bits total, 0 Operands).
-* `1000` to `1100` (Except `1010`): **2-Nibble Instruction** (8 bits total, 1 Operand: 4-bit Address or Pin).
-* `1101` to `1111` & `1010`: **3-Nibble Instruction** (12 bits total, 2 Operands for Jumps and LOADI).
-
-
-## 1. Instruction Memory (Split-Stream Pipeline)
-
-To achieve 1-clock-cycle execution, the Instruction Memory is split into 4 physical DFF-based memory blocks per CPU (**1,104 bits / 138 Bytes total per core**, or **6,624 bits / 828 Bytes across all 6 cores**). The CPU fetches from all 4 blocks simultaneously:
-1. **OP RAM (128×4 = 512 bits / 64 B):** Contains only the 4-bit Opcode (the 128-nibble program length limit). Addressed by `pc_op` (7 bits).
-2. **OP1 RAM (64×4 = 256 bits / 32 B):** Contains the 1st operand nibble (if needed). Addressed by `pc_op1` (6 bits).
-3. **OP2 RAM (16×4 = 64 bits / 8 B):** Contains the 2nd operand nibble (if needed). Addressed by `pc_op2` (4 bits).
-4. **JUMP TABLE (16×17 = 272 bits / 34 B):** Contains up to 16 absolute `{pc_op[6:0], pc_op1[5:0], pc_op2[3:0]}` target states used for branching.
-
-When an instruction executes, the CPU automatically increments the required program counters. A 1-nibble instruction only increments `pc_op`. A 2-nibble instruction increments `pc_op` and `pc_op1`. A 3-nibble instruction increments all three.
+The **v2 SRAM** ISA uses a fixed-width **16-bit unified instruction format** stored in ten dedicated `256 x 16` synchronous SRAM macros (`512 Bytes` per core, `5,120 Bytes` total across Cores 0–9), executed by a **2-stage `IF -> EX` pipelined 8-bit accumulator CPU** ([`src/cpu_core.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/cpu_core.v)).
 
 ---
 
-## 2. Register & Memory Map (16 Address Space)
-Every data register is exactly **8 bits (1 byte) wide**, which perfectly matches standard serial protocols like UART, SPI, and I2C. Addresses `0x0` through `0x3` are private execution registers, `0x4` to `0x8` access hardware peripherals, `0x9` to `0xC` access hardware-synchronized shared registers across all 6 CPUs, `0xD` and `0xE` access the **Universal Arbitrary CRC Accelerator**, and `0xF` configures 8-bit bidirectional IO.
+## 1. Unified 16-Bit Instruction Word & Execution Timing
 
-| Address (Hex) | Register Name | Access Type | Description |
-| :--- | :--- | :--- | :--- |
-| `0x0` | **ACC** | Read / Internal | Math Accumulator. Hardwired for ADD / SUB / AND / SHR / SHL / XOR. |
-| `0x1` | **B** | Read / Write | Secondary Math Register (Operand for math). |
-| `0x2` | **R2** | Read / Internal | General-purpose Scratch Register / Loop Counter. |
-| `0x3` | **R3** | Read / Internal | General-purpose Scratch Register. |
-| `0x4` | **TX_FIFO** | Write | Moving data here pushes it to the SPI host FIFO. **Stalls CPU if FIFO is full.** |
-| `0x5` | **RX_FIFO** | Read | Moving data from here pops it from the SPI host FIFO. **Stalls CPU if FIFO is empty.** |
-| `0x6` | **PIN_STATE** | Read | Reads the external physical pin voltages (`uio_in[7:0]`). |
-| `0x7` | **TIMER_L** | Read / Write | Lower 8 bits of the hardware timer. **Stalls CPU on read until timer countdown reaches zero.** |
-| `0x8` | **STATUS_FLAGS** | Read / Write | **Write:** Loads upper timer byte and starts countdown.<br>**Read:** ALU Status Flags:<br>• Bit 0: `flag_zero`<br>• Bit 1: `flag_carry`<br>• Bit 6: `overrun_flag` (TX FIFO overrun)<br>• Bits 7, 5:2: Reserved (`0`) |
-| `0x9` | **SHARED_0** | Read / Write | Shared register across all 6 CPUs. **Stalls CPU on read if data is not valid.** |
-| `0xA` | **SHARED_1** | Read / Write | Shared register across all 6 CPUs. **Stalls CPU on read if data is not valid.** |
-| `0xB` | **SHARED_2** | Read / Write | Shared register across all 6 CPUs. **Stalls CPU on read if data is not valid.** |
-| `0xC` | **SHARED_3** | Read / Write | Shared register across all 6 CPUs. **Stalls CPU on read if data is not valid.** |
+```text
+ 15   12 11    8 7                     0
++-------+-------+-----------------------+
+|opcode |  op1  |         imm8          |
++-------+-------+-----------------------+
+  4-bit   4-bit          8-bit
+```
 
-> **Shared-Register Write Arbitration Policy:** If multiple cores write to the same `SHARED_k` register in the exact same clock cycle, hardware resolves contention with a deterministic fixed priority (**Core 5 > Core 4 > Core 3 > Core 2 > Core 1 > Core 0**, last-assignment-wins). Protocol firmware enforces single-producer ownership per shared channel to avoid simultaneous writes.
-| `0xD` | **CRC_DATA** *(also `SHARED_4`)* | Read / Write | **Write:** Feeds 8 bits into Universal CRC Galois LFSR (and updates `shared_reg_4`).<br>**Read:** Returns selected byte slice of current CRC remainder (stalls if `shared_reg_4_valid == 0`). |
-| `0xE` | **CRC_CTRL** *(also `SHARED_5`)* | Read / Write | **Write:** CRC Control (Bits 1:0 = byte slice select 0..3, Bit 2 = software re-seed; also updates `shared_reg_5`).<br>**Read:** Returns `shared_reg_5` (stalls if `shared_reg_5_valid == 0`). |
-| `0xF` | **PIN_DIR** | Read / Write | **Write:** Sets 8-bit bidirectional pin direction (`pin_dir <= ACC[7:0]`, `1` = Output, `0` = Input).<br>**Read:** Returns current 8-bit pin direction `pin_dir[7:0]`. |
+* **Throughput:** **1 clock cycle per non-branching instruction** (`IF` fetches `pc_if` while `EX` executes `inst_word` from the prior cycle).
+* **Taken Branches (`JMP`, `JMPNZ` with `Z=0`, `JMPC` with `C=1`):** Take **2 clock cycles** (`flush_ex` injects a 1-cycle `NOP` bubble while the SRAM fetches the 8-bit target address `imm8`).
+* **Hardware Stalls (`mem_stall`):** A core freezes cleanly using an internal 1-instruction skid buffer (`skid_inst`) until the target peripheral clears the stall condition, consuming 0 extra instructions.
 
 ---
 
-## 3. Universal Arbitrary CRC Hardware Accelerator (SPI Host Preload)
+## 2. Register & Memory-Mapped I/O Space (`op1 = 0x0 .. 0xF`)
 
-To offload polynomial division, the ASIC incorporates a dedicated 32-bit Galois LFSR hardware accelerator (`\सार्वत्रिक_चक्रीय_पुनरावृत्ति`) with **two distinct register interfaces**:
-* **Host Control Plane (`0x60`–`0x6E` over SPI):** Written exclusively by the external RP2040 host MCU via SPI commands to configure CRC width, polynomial, seed, XOR mask, and reflection before a transfer.
-* **CPU Data Plane (`0xD`–`0xE` in CPU memory space):** Accessed by the 6 internal cores during protocol execution (`STORE 0xD` feeds 1 byte/cycle, `STORE 0xE` selects remainder slice / re-seeds, `LOAD 0xD` reads the selected remainder byte).
+Every data register is **8 bits wide** (pin registers expose 4 physical pins per core).
 
-### SPI Host Preload Protocol (`0x60` to `0x6E`):
-* `0x60`: **CRC Width ($W$)** (1 to 32 bits)
-* `0x61 .. 0x64`: **Divisor Polynomial ($P[31:0]$)** (Bytes 0 to 3)
-* `0x65 .. 0x68`: **Initial Seed ($I[31:0]$)** (Bytes 0 to 3)
-* `0x69 .. 0x6C`: **XOR Out Mask ($X[31:0]$)** (Bytes 0 to 3)
-* `0x6D`: **Reflection Flags** (Bit 0: `RefIn`, Bit 1: `RefOut`)
-* `0x6E`: **Re-seed Trigger** (Reloads initial seed into running accumulator)
+| Address | Mnemonic | Access | Hardware Behavior |
+| :---: | :--- | :--- | :--- |
+| `0x0` | **`ACC`** | R / Internal | Primary 8-bit ALU accumulator (`ADD`, `SUB`, `AND`, `XOR`, `SHR`, `SHL`). `STORE 0x0` is a no-op; `LOAD 0x0` refreshes `flag_zero`. |
+| `0x1` | **`B`** | R / W | Secondary 8-bit ALU operand register (`LOADIB imm8` also writes `B`). |
+| `0x2` | **`R2`** | R / W | Private 8-bit scratch register. |
+| `0x3` | **`R3`** | R / W | Private 8-bit scratch register. |
+| `0x4` | **`TX_FIFO`** | Write | Pushes `ACC` to this core's 8-byte TX FIFO (read by SPI `0x20..0x29`). **Stalls if `tx_full` (`tx_overrun_k` latches `1`).** |
+| `0x5` | **`RX_FIFO`** | Read | Pops 1 byte from this core's 8-byte RX FIFO (written by SPI `0x10..0x19`). **Stalls if `rx_empty`.** |
+| `0x6` | **`PIN_STATE`** | Read | Reads `{4'b0000, uio_in[3:0]}` (Cores 0–5) or `{4'b0000, uio_in[7:4]}` (Cores 6–9). |
+| `0x7` | **`TIMER_L`** | R / W | **Write:** Sets `count[7:0] = ACC`, clears `count[15:8]`, starts countdown.<br>**Read:** Returns `count[7:0]`; **stalls until `timer_zero == 1`**. |
+| `0x8` | **`FLAGS` / `TIMER_H`** | R / W | **Write (`TIMER_H`):** Sets `count[15:8] = ACC` and starts 16-bit countdown.<br>**Read (`FLAGS`):** `{1'b0, overrun_flag, 4'b0000, flag_carry, flag_zero}`. Reading `0x8` clears `tx_overrun_k`. |
+| `0x9` | **`SHARED_0`** | R / W | Global shared pipeline register 0. **Stalls read if `!shared_valid[0]`; reading clears valid bit.** |
+| `0xA` | **`SHARED_1`** | R / W | Global shared pipeline register 1. **Stalls read if `!shared_valid[1]`; reading clears valid bit.** |
+| `0xB` | **`SHARED_2`** | R / W | Global shared pipeline register 2. **Stalls read if `!shared_valid[2]`; reading clears valid bit.** |
+| `0xC` | **`SHARED_3`** | R / W | Global shared pipeline register 3. **Stalls read if `!shared_valid[3]`; reading clears valid bit.** |
+| `0xD` | **`CRC_DATA`** | R / W | **Write:** Feeds `ACC` into [`sarvatrika_chakriya_punaravritti`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/sarvatrika_chakriya_punaravritti.v).<br>**Read:** Immediately returns selected remainder byte `crc_result_byte` (non-stalling). |
+| `0xE` | **`CRC_CTRL` / `SHARED_5`** | R / W | **Write:** `ACC[1:0]` selects CRC output slice `0..3`; `ACC[2]=1` re-seeds CRC (also updates `shared_reg[5]`).<br>**Read:** Returns `shared_reg[5]` (stalls if `!shared_valid[5]`). |
+| `0xF` | **`PIN_DIR`** | R / W | **Write:** Sets per-core 4-bit direction mask `pin_dir[3:0] <= ACC[3:0]` (`1`=output, `0`=input).<br>**Read:** Returns `{pin_state[3:0], pin_dir[3:0]}`. |
 
-Once preloaded, any core simply executes `STORE 0xD` to feed bytes on the fly, achieving single-cycle absorption at **400 Mbps**.
+> **Shared-Register & CRC Write Arbitration:** Simultaneous multi-core writes to `SHARED_0..3` (`0x9..0xC`), `CRC_DATA` (`0xD`), or `CRC_CTRL` (`0xE`) resolve deterministically with fixed priority **Core 9 > Core 8 > ... > Core 0**.
 
 ---
 
-## Instruction Set Summary
+## 3. Universal Arbitrary CRC-32 Accelerator (`sarvatrika_chakriya_punaravritti`)
 
-| Opcode | Length | Instruction | Description |
-| :--- | :--- | :--- | :--- |
-| `0000` | 1 Nibble | **ADD** | `ACC = ACC + B` |
-| `0001` | 1 Nibble | **SUB** | `ACC = ACC - B` |
-| `0010` | 1 Nibble | **AND** | `ACC = ACC & B` (Bitwise AND) |
-| `0011` | 1 Nibble | **XOR** | `ACC = ACC ^ B` (Bitwise XOR) |
-| `0100` | 1 Nibble | **SHR** | Shifts `ACC` to the right by 1 bit. |
-| `0101` | 1 Nibble | **SHL** | Shifts `ACC` to the left by 1 bit. |
-| `0110` | 1 Nibble | **NOP** | Do absolutely nothing for 1 clock cycle. |
-| `0111` | 3 Nibbles | **LOADIB** `imm8`| Loads an 8-bit constant directly into the `B` register. (`B = imm8`). Consumes 2 operand nibbles. |
-| `1000` | 2 Nibbles | **SET0** `pin` | Actively drives the specified `pin` LOW (`0`). |
-| `1001` | 2 Nibbles | **SET1** `pin` | Actively drives the specified `pin` HIGH (`1`). |
-| `1010` | 3 Nibbles | **LOADI** `imm8`| Loads an 8-bit constant into `ACC`. (`ACC = imm8`). Consumes 2 operand nibbles. |
-| `1011` | 2 Nibbles | **LOAD** `addr`| Loads data from `addr` into `ACC`. (`ACC = memory[addr]`) |
-| `1100` | 2 Nibbles | **STORE** `addr`| Stores data from `ACC` into `addr`. (`memory[addr] = ACC`) |
-| `1101` | 2 Nibbles | **JMP** `id` | Restores all three PCs from `JUMP_TABLE[id]` unconditionally. |
-| `1110` | 2 Nibbles | **JMPNZ** `id`| Restores PCs from `JUMP_TABLE[id]` if Zero Flag == 0. |
-| `1111` | 2 Nibbles | **JMPC** `id` | Restores PCs from `JUMP_TABLE[id]` if Carry Flag == 1. |
+* **Host Control Plane (`0x60`–`0x6E` over SPI):**
+  * `0x60`: Width `vistara_panjika[4:0]` (1–32 bits)
+  * `0x61..0x64`: Polynomial `P[31:0]` (bytes 0–3)
+  * `0x65..0x68`: Initial seed `I[31:0]` (bytes 0–3)
+  * `0x69..0x6C`: XOR-out mask `X[31:0]` (bytes 0–3)
+  * `0x6D`: Reflection flags (`bit 0 = RefIn`, `bit 1 = RefOut`)
+  * `0x6E`: Software re-seed trigger
+* **CPU Data Plane:** `STORE CRC_DATA` (`0xD`) absorbs 1 byte per cycle into the 2-stage pipelined Galois LFSR; `STORE CRC_CTRL` (`0xE`) selects byte slice `0..3`; `LOAD CRC_DATA` (`0xD`) reads the reflected/XORed output byte.
+
+---
+
+## 4. Instruction Set Summary (`16` Opcodes)
+
+| Opcode | Mnemonic | Encoding (`[15:12] [11:8] [7:0]`) | Operation | Flags Updated |
+| :---: | :--- | :--- | :--- | :--- |
+| `0x0` | **`ADD`** | `0000 xxxx xxxxxxxx` | `ACC = ACC + B` | `Z`, `C` |
+| `0x1` | **`SUB`** | `0001 xxxx xxxxxxxx` | `ACC = ACC - B` | `Z`, `C` (borrow) |
+| `0x2` | **`AND`** | `0010 xxxx xxxxxxxx` | `ACC = ACC & B` | `Z` |
+| `0x3` | **`XOR`** | `0011 xxxx xxxxxxxx` | `ACC = ACC ^ B` | `Z` |
+| `0x4` | **`SHR`** | `0100 xxxx xxxxxxxx` | `{ACC, C} = {1'b0, ACC[7:0]}` | `Z`, `C` (`ACC[0]`) |
+| `0x5` | **`SHL`** | `0101 xxxx xxxxxxxx` | `{C, ACC} = {ACC[7:0], 1'b0}` | `Z`, `C` (`ACC[7]`) |
+| `0x6` | **`NOP`** | `0110 xxxx xxxxxxxx` | No operation (1 cycle) | None |
+| `0x7` | **`LOADIB imm8`** | `0111 0000 imm8` | `B = imm8` | None |
+| `0x8` | **`SET0 pin`** | `1000 pin  00000000` | `pin_out[pin[1:0]] = 1'b0` | None |
+| `0x9` | **`SET1 pin`** | `1001 pin  00000000` | `pin_out[pin[1:0]] = 1'b1` | None |
+| `0xA` | **`LOADI imm8`** | `1010 0000 imm8` | `ACC = imm8` | `Z` |
+| `0xB` | **`LOAD addr`** | `1011 addr 00000000` | `ACC = mem[addr]` | `Z` |
+| `0xC` | **`STORE addr`** | `1100 addr 00000000` | `mem[addr] = ACC` | None |
+| `0xD` | **`JMP target`** | `1101 0000 target` | `pc_if = target` (1-cycle flush) | None |
+| `0xE` | **`JMPNZ target`** | `1110 0000 target` | If `Z == 0`: `pc_if = target` | None |
+| `0xF` | **`JMPC target`** | `1111 0000 target` | If `C == 1`: `pc_if = target` | None |

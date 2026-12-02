@@ -21,7 +21,7 @@ WAIT_INPUT:
 
     // Check if EOP (value 2)
     LOADI 2
-    SUB B
+    SUB
     JMPNZ PROCESS_DATA
 
     // It is EOP: Reset counter and forward EOP token to CPU 0
@@ -36,7 +36,7 @@ WAIT_INPUT:
 PROCESS_DATA:
     // NRZI Check: Compare current state (B) with previous state (R2)
     LOAD R2
-    SUB B
+    SUB
     JMPNZ STATE_CHANGED
 
 STATE_SAME:
@@ -49,7 +49,7 @@ STATE_SAME:
     LOADI 1
     STORE B
     LOAD R3
-    ADD B
+    ADD
     STORE R3
 
     // Push Logical 1 to SHARED_3
@@ -67,7 +67,7 @@ STATE_CHANGED:
     LOAD R3
     STORE B
     LOADI 6
-    SUB B
+    SUB
     JMPNZ REGULAR_ZERO
 
 STUFFED_ZERO:

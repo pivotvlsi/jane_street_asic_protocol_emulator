@@ -1,8 +1,8 @@
-# Protocol Emulator Architecture
+# Protocol Emulator Architecture (`v2-sram-10core`)
 
-This diagram illustrates the final **6-Core Accumulator Architecture** with Two-Wire Debug and 8-bit bidirectional IO mapped to Tiny Tapeout constraints on IHP 130nm CMOS5L.
+This diagram illustrates the **10-Core Pipelined SRAM Protocol Emulator** ([`src/tt_um_protocol_emulator.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/tt_um_protocol_emulator.v)) mapped to the Tiny Tapeout `8x4` tile interface on **IHP 130 nm CMOS5L (`ihp-sg13cmos5l`)**.
 
-To allow for full-duplex emulation across multiple protocols, the ASIC features **Six Independent Accumulator CPUs** (`संसाधक_०` through `संसाधक_५`). Each CPU is capable of addressing the shared 8-bit bidirectional protocol pins (`uio[7:0]`). The external host uses an SPI bus to program instruction RAMs and stream data, and a Two-Wire Debug interface (`dvitantri_shodhana`) to halt and inspect all cores in real-time.
+The ASIC instantiates **10 independent 2-stage (`IF -> EX`) accumulator cores (`Core 0..9`)**, each paired with a hard **`256 x 16` IHP SRAM macro (`RM_IHPSG13_1P_256x16_c2_bm_bist`)**, dedicated 8-byte RX and TX FIFOs, and a 16-bit countdown timer. An SPI Mode 0 loader configures SRAMs, FIFOs, and CRC parameters, while [`dvitantri_shodhana.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/dvitantri_shodhana.v) provides per-core halt/resume and live register readout.
 
 ```text
                                +-----------------------------+
@@ -18,43 +18,40 @@ To allow for full-duplex emulation across multiple protocols, the ASIC features 
                          | SLAVE & ROUTER  |      | DEBUG CNTRLR  |
                          +---+----------+--+      +---+-------+---+
                              |          |             |       |
-         +-------------------+          +-------------+       +-------------+
-         |                                                                  |
+         +-------------------+----------+-------------+-------+-------------+
+         | (0x00..0x09 SRAM, 0x10..0x19 RX, 0x20..0x29 TX, 0x60..0x6F CRC)   |
          v                                                                  v
-  +---------------+   +---------------+   +---------------+   +---------------+   +---------------+   +---------------+
-  | CPU 0 (Core 0)|   | CPU 1 (Core 1)|   | CPU 2 (Core 2)|   | CPU 3 (Core 3)|   | CPU 4 (Core 4)|   | CPU 5 (Core 5)|
-  |  [Inst RAM]   |   |  [Inst RAM]   |   |  [Inst RAM]   |   |  [Inst RAM]   |   |  [Inst RAM]   |   |  [Inst RAM]   |
-  |  [ FIFOs  ]   |   |  [ FIFOs  ]   |   |  [ FIFOs  ]   |   |  [ FIFOs  ]   |   |  [ FIFOs  ]   |   |  [ FIFOs  ]   |
-  +-------+-------+   +-------+-------+   +-------+-------+   +-------+-------+   +-------+-------+   +-------+-------+
-          |                   |                   |                   |                   |                   |
-          +-------------------+-------------------+-------------------+-------------------+-------------------+
-                                                  |
-                                        [ SHARED REGISTERS ]
-                                        [  SHARED_0 (0x9)  ]
-                                        [  SHARED_1 (0xA)  ]
-                                        [  SHARED_2 (0xB)  ]
-                                        [  SHARED_3 (0xC)  ]
-                                        [ CRC_DATA / SH_4 (0xD) ]
-                                        [ CRC_CTRL / SH_5 (0xE) ]
-                                                  |
-                                                  v
-                                             [uio[7:0]]
-                                         (8 Shared I/O Pins)
+  +---------------+     +---------------+             +---------------+     +---------------+
+  |   CPU Core 0  | ... |   CPU Core 5  |             |   CPU Core 6  | ... |   CPU Core 9  |
+  | [256x16 SRAM] |     | [256x16 SRAM] |             | [256x16 SRAM] |     | [256x16 SRAM] |
+  | [RX/TX FIFOs] |     | [RX/TX FIFOs] |             | [RX/TX FIFOs] |     | [RX/TX FIFOs] |
+  | [16-bit Tmr ] |     | [16-bit Tmr ] |             | [16-bit Tmr ] |     | [16-bit Tmr ] |
+  +-------+-------+     +-------+-------+             +-------+-------+     +-------+-------+
+          |                     |                             |                     |
+          +----------+----------+                             +----------+----------+
+                     |                                                   |
+                     |       +---------------------------------+         |
+                     +------>|   SHARED REGISTERS & CRC-32     |<--------+
+                     |       | SHARED_0..3 (0x9..0xC, stall)   |         |
+                     |       | CRC_DATA (0xD) / CRC_CTRL (0xE) |         |
+                     |       +---------------------------------+         |
+                     v                                                   v
+                [uio[3:0]]                                          [uio[7:4]]
+            (Cores 0-5 Pin Bus)                                 (Cores 6-9 Pin Bus)
 ```
 
 ### Pin Breakdown (24 User I/O Pins)
-According to the Tiny Tapeout pinout:
-1. **`ui_in[7:0]` (8 Input Pins):** 
+1. **`ui_in[7:0]` (8 Input Pins):**
    - `ui_in[0]`: SPI `CS`
    - `ui_in[1]`: SPI `SCLK`
    - `ui_in[2]`: SPI `MOSI` / Two-Wire Debug `DIN`
    - `ui_in[3]`: Two-Wire Debug `SCLK`
-   - `ui_in[7:4]`: Unused (tied off internally)
+   - `ui_in[7:4]`: Unused (tied off via `_unused_ui_inputs`)
 2. **`uo_out[7:0]` (8 Output Pins):**
    - `uo_out[0]`: SPI `MISO`
-   - `uo_out[1]`: Global Host `INTERRUPT` (logical OR of all core event/FIFO flags)
-   - `uo_out[6:2]`: Unused (tied to 1'b0)
+   - `uo_out[1]`: Global Host `INTERRUPT` (`(|core_tx_overrun_vec) | (|(~core_rx_empty)) | (|(~core_tx_empty))`)
+   - `uo_out[6:2]`: Unused (tied to `5'b00000`)
    - `uo_out[7]`: Two-Wire Debug Serial Output (`DBG_DOUT`)
-3. **`uio[7:0]` (8 Bidirectional Pins):**
-   - `uio[3:0]`: Active Protocol Bus (`uio[0]`: D+/TX/SDA, `uio[1]`: D-/RX/SCL, `uio[2]`: ETH RX, `uio[3]`: SPI CS).
-   - `uio[7:4]`: Unused / Reserved expansion.
+3. **`uio[7:0]` (8 Bidirectional Pins, Split by Core Cluster):**
+   - `uio[3:0]`: Primary 4-bit Protocol Bus shared across **Cores 0–5** (`core_pin_dir[0..5]` / `core_pin_out[0..5]`)
+   - `uio[7:4]`: Secondary 4-bit Protocol Bus shared across **Cores 6–9** (`core_pin_dir[6..9]` / `core_pin_out[6..9]`)

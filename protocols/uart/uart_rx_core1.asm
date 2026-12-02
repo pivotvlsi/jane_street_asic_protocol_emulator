@@ -19,7 +19,7 @@ PROCESS_LOOP:
     
     // Mask Pin 1 (0x2)
     LOADIB 2
-    AND B              // ACC = 0 or 2
+    AND                // ACC = 0 or 2
     
     // Shift it to MSB (0x80)
     SHL

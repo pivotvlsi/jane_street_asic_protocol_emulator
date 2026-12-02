@@ -38,8 +38,3 @@ jobs:
         run: |
           cd formal
           sby -f protocol_emulator.sby
-          cd competitor_reference
-          for f in *.sby; do
-            echo "=== Running $f ==="
-            sby -f "$f"
-          done

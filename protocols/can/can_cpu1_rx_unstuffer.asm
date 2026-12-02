@@ -1,13 +1,11 @@
 // ==========================================
-// CAN 2.0A/B RX Sampler & CRC-15 Feeder
+// CAN 2.0A/B RX Sampler & CRC-15 Feeder (v2-sram-10core)
 // Pin 1 (CAN_RX): Detects SOF (1->0), samples bits, feeds CRC_DATA (0xD)
 // ==========================================
 
 INIT:
     LOADI 0
     STORE PIN_DIR
-    LOADI 1
-    STORE R7
 
 WAIT_SOF:
     LOAD PIN_STATE
@@ -37,9 +35,8 @@ SAMPLE_BIT:
     JMPNZ BIT_ONE
     JMP BIT_DELAY
 BIT_ONE:
-    LOAD R7
-    STORE B
     LOAD R2
+    LOADIB 1
     ADD
     STORE R2
 
@@ -50,9 +47,8 @@ WAIT_S:
     LOAD TIMER_L
     JMPNZ WAIT_S
 
-    LOAD R7
-    STORE B
     LOAD R3
+    LOADIB 1
     SUB
     STORE R3
     JMPNZ SAMPLE_BIT

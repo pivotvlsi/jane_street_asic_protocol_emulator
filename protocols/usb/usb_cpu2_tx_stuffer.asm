@@ -6,7 +6,7 @@ WAIT_IN_BIT:
     LOAD FLAGS
     STORE B
     LOADI 4            // SHARED_0 Valid mask (Bit 2)
-    AND B
+    AND
     JMPNZ PROCESS_IN_BIT
     JMP WAIT_IN_BIT
 
@@ -20,7 +20,7 @@ PROCESS_IN_BIT:
 IN_BIT_NOT_ZERO:
     STORE B
     LOADI 1
-    SUB B
+    SUB
     JMPNZ HANDLE_EOP
     JMP HANDLE_ONE
     
@@ -40,12 +40,12 @@ HANDLE_ONE:
     LOADI 1
     STORE B
     LOAD R3
-    ADD B
+    ADD
     STORE R3           // Counter++
     
     STORE B
     LOADI 6
-    SUB B              // If Counter == 6, need to stuff
+    SUB                // If Counter == 6, need to stuff
     JMPNZ NO_STUFF
     JMP STUFF_BIT
 NO_STUFF:
@@ -58,7 +58,7 @@ WAIT_STUFF_OUT:
     LOAD FLAGS
     STORE B
     LOADI 8            // SHARED_1 Valid mask (Bit 3)
-    AND B
+    AND
     JMPNZ WAIT_STUFF_OUT
     
     LOADI 0
@@ -77,7 +77,7 @@ WAIT_OUT:
     LOAD FLAGS
     STORE B
     LOADI 8            // SHARED_1 Valid mask (Bit 3)
-    AND B
+    AND
     JMPNZ WAIT_OUT
     
     LOAD R2

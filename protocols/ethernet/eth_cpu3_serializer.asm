@@ -1,48 +1,30 @@
 // ==========================================
-// Ethernet CPU 3: TX Serializer
-// Reads payload from RX_FIFO.
-// Serializes LSB first and pushes to SHARED_0
-// Handshake: Waits for SHARED_0 to be 0 before sending next bit.
-// Output: 1 for bit=0, 2 for bit=1
+// Ethernet CPU 3: TX Serializer (v2-sram-10core)
+// Reads payload bytes from RX_FIFO and serializes LSB-first to SHARED_0.
 // ==========================================
 
-    LOADI 4
-    STORE R4           // Bit 2 (SHARED_0 Valid) mask 
-
 START:
-    LOAD RX_FIFO       // [2] Block until byte arrives from Host 
-    STORE R2           // [2] // [EXPECT: R2=ACC]
-    LOADI 8            // [2] // [EXPECT: ACC=8]
-    STORE R3           // [2] Bit counter // [EXPECT: R3=ACC]
+    LOAD RX_FIFO       // Block until byte arrives from Host
+    STORE R2
+    LOADI 8
+    STORE R3           // Bit counter
 
 BIT_LOOP:
-WAIT_CPU2:
-    LOAD FLAGS         // [2] 
-    STORE B            // [2] 
-    LOAD R4            // [2] 
-    AND B              // [1] 
-    JMPNZ WAIT_CPU2    // [3] Loop if SHARED_0_valid is 1 (not consumed yet)
-
-    // Extract LSB
-    LOAD R2            // [2] // [EXPECT: ACC=R2]
-    STORE B            // [2] // [EXPECT: B=ACC]
-    LOADI 1            // [2] // [EXPECT: ACC=1]
-    AND B              // [1] ACC = 0 or 1
-    
-    // Write directly to SHARED_0 (Hardware automatically sets valid flag)
-    STORE SHARED_0     // [2] Send to CPU 2 
+    // Extract LSB and push to CPU 2 on SHARED_0
+    LOAD R2
+    LOADIB 1
+    AND
+    STORE SHARED_0
 
     // Shift data right
-    LOAD R2            // [2] // [EXPECT: ACC=R2]
-    SHR                // [1] // [EXPECT: ACC=ACC>>1]
-    STORE R2           // [2] // [EXPECT: R2=ACC]
+    LOAD R2
+    SHR
+    STORE R2
 
     // Decrement counter
-    LOADI 1            // [2] 
-    STORE B            // [2] 
-    LOAD R3            // [2] 
-    SUB                // [1] 
-    STORE R3           // [2] 
-    
-    JMPNZ BIT_LOOP     // [3]
-    JMP START          // [3]
+    LOAD R3
+    LOADIB 1
+    SUB
+    STORE R3
+    JMPNZ BIT_LOOP
+    JMP START

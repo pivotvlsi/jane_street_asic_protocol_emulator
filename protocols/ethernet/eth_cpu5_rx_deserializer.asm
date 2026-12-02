@@ -1,12 +1,8 @@
 // ==========================================
-// Ethernet CPU 5: RX Deserializer & CRC Feeder
-// Reads decoded bits from SHARED_2.
-// Shifts them into a byte (LSB first).
-// Feeds completed bytes into CRC_DATA (0xD) and TX_FIFO.
+// Ethernet CPU 5: RX Deserializer & CRC Feeder (v2-sram-10core)
+// Reads decoded bits from SHARED_2 (stalls automatically).
+// Shifts LSB first into R2, feeds CRC_DATA (0xD) and TX_FIFO.
 // ==========================================
-
-    LOADI 16           // Bit 4 (SHARED_2 Valid) mask
-    STORE R4
 
 START:
     LOADI 8            // 8 bits per byte
@@ -15,16 +11,7 @@ START:
     STORE R2
 
 BIT_LOOP:
-WAIT_CPU4:
-    LOAD FLAGS
-    STORE B
-    LOAD R4
-    AND B
-    JMPNZ PROCESS      // Wait until SHARED_2 is valid
-    JMP WAIT_CPU4
-
-PROCESS:
-    LOAD SHARED_2      // Read bit (Hardware clears valid flag)
+    LOAD SHARED_2      // Stalls until bit arrives from CPU 4
     JMPNZ SET_MSB
     LOADI 0
     JMP ADD_TO_ACC
@@ -40,19 +27,15 @@ ADD_TO_ACC:
     STORE R2
 
     // Decrement counter
-    LOADI 1
-    STORE B
     LOAD R3
+    LOADIB 1
     SUB
     STORE R3
     JMPNZ BIT_LOOP
 
-    // Byte is complete!
-    // 1. Feed to hardware CRC Accelerator (0xD)
+    // Feed to hardware CRC Accelerator (0xD) and Host TX_FIFO
     LOAD R2
     STORE CRC_DATA
-
-    // 2. Push received byte to Host TX_FIFO
     LOAD R2
     STORE TX_FIFO
 

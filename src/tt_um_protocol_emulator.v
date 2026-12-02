@@ -254,7 +254,6 @@ module tt_um_protocol_emulator (
                 (core_mem_re[k] && core_mem_addr[k] == 4'hA && !shared_valid[1]) ||
                 (core_mem_re[k] && core_mem_addr[k] == 4'hB && !shared_valid[2]) ||
                 (core_mem_re[k] && core_mem_addr[k] == 4'hC && !shared_valid[3]) ||
-                (core_mem_re[k] && core_mem_addr[k] == 4'hD && !shared_valid[4]) ||
                 (core_mem_re[k] && core_mem_addr[k] == 4'hE && !shared_valid[5]) ||
                 (core_mem_we[k] && core_mem_addr[k] == 4'h4 && tx_full);
 

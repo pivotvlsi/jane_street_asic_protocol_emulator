@@ -91,7 +91,7 @@ module cpu_core (
     assign mem_addr  = op1;
     assign mem_wdata = acc;
     assign mem_we    = (opcode == 4'hC && (!is_internal_reg(op1) || op1 == 4'h8) && active_exec);
-    assign mem_re    = (opcode == 4'hB && !is_internal_reg(op1) && active_exec);
+    assign mem_re    = (opcode == 4'hB && (!is_internal_reg(op1) || op1 == 4'h8) && active_exec);
 
     wire take_branch = active_exec && (
         (opcode == 4'hD) ||

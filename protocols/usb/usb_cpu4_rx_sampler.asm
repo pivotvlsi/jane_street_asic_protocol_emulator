@@ -18,10 +18,10 @@ WAIT_IDLE:
     LOAD PIN_STATE
     STORE B
     LOADI 3
-    AND B
+    AND
     STORE B
     LOADI 2            // J-State has value 2
-    SUB B
+    SUB
     JMPNZ WAIT_IDLE
 
 WAIT_SOP:
@@ -29,10 +29,10 @@ WAIT_SOP:
     LOAD PIN_STATE
     STORE B
     LOADI 3
-    AND B
+    AND
     STORE B
     LOADI 1            // K-State has value 1
-    SUB B
+    SUB
     JMPNZ WAIT_SOP
 
     // SOP Detected!
@@ -47,7 +47,7 @@ SAMPLE_LOOP:
     LOAD PIN_STATE
     STORE B
     LOADI 3
-    AND B
+    AND
     STORE R2           // R2 = sampled pin value (0, 1, or 2)
 
     // Check if SE0 (EOP): Pin 0 == 0 and Pin 1 == 0 -> R2 == 0
@@ -63,7 +63,7 @@ CHECK_K:
     // Check if K-State (R2 == 1)
     STORE B
     LOADI 1
-    SUB B
+    SUB
     JMPNZ SEND_J
 
 SEND_K:

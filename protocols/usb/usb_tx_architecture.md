@@ -1,42 +1,32 @@
-# USB 1.1 Low-Speed (1.5 Mbps) TX Architecture
+# USB 1.1 Low-Speed (1.5 Mbps) TX Architecture (`v2-sram-10core`)
 
-To achieve USB 1.1 Low-Speed transmission on the Quad-Core Accumulator ASIC at 50MHz, we must implement a deeply pipelined, multi-core architecture to handle serialization, dynamic bit-stuffing, and NRZI encoding in real-time.
+To support USB 1.1 Low-Speed (`1.5 Mbps`) transmission on the **10-Core Pipelined SRAM Protocol Emulator** at **50 MHz**, TX serializing, dynamic bit-stuffing, and NRZI line encoding are pipelined across **3 cores** (for example Cores `3 -> 2 -> 1` on `uio[3:0]`), leaving 7 other cores available for USB RX or concurrent upper-bus (`uio[7:4]`) protocols.
 
-At 50MHz, a 1.5 Mbps bit time is exactly **33.33 clock cycles**. We will round this to 33 clock cycles per bit (~1% error, which is well within the USB 1.1 ±1.5% tolerance).
+At `50 MHz`, a `1.5 Mbps` bit period is `33.33` clock cycles (`33` cycles/bit = ~1% timing error, inside the USB 1.1 Low-Speed `±1.5%` tolerance).
+
+---
 
 ## Pipeline Topology
 
-The TX pipeline operates as a cascade across 3 cores. The 4th core (CPU 0) is left idle or could be used for advanced host signaling.
+### Stage 1 — Serializer (e.g. Core 3)
+* **Input:** `RX_FIFO` (`0x5`, host writes packet bytes).
+* **Role:** Shifts bytes **LSB-first** and writes individual bit tokens to `SHARED_2` (`0xB`).
 
-### CPU 3: The Serializer
-* **Input:** `RX_FIFO` (Host writes raw packet bytes here).
-* **Role:** Reads bytes from the FIFO and shifts them out **LSB-first** (as required by USB).
-* **Output:** Pushes individual bits (0 or 1) to `SHARED_2` using the Hardware Handshake flag.
+### Stage 2 — Bit Stuffer (e.g. Core 2)
+* **Input:** `LOAD SHARED_2` (`0xB`, stalls automatically when empty).
+* **Role:** Tracks consecutive `1` bits in `R2`; after 6 consecutive `1`s, injects a stuffed `0` bit downstream before resetting the counter.
+* **Output:** Pushes stuffed bits to `SHARED_1` (`0xA`).
 
-### CPU 2: The Bit Stuffer
-* **Input:** Reads bits from `SHARED_2`.
-* **Role:** Evaluates the incoming bit stream. It maintains a counter in an internal register (e.g., `R2`) of consecutive `1`s.
-  * If the bit is `0`: Reset counter to 0. Push `0` to the next core.
-  * If the bit is `1`: Increment counter. Push `1` to the next core.
-    * *Bit Stuffing Trigger:* If the counter reaches 6, it immediately pushes an additional `0` to the next core, and resets the counter to 0.
-* **Output:** Pushes the bit-stuffed stream to `SHARED_1` using the Hardware Handshake flag.
+### Stage 3 — NRZI Encoder & Pin Driver (e.g. Core 1)
+* **Input:** `LOAD SHARED_1` (`0xA`, stalls automatically when empty).
+* **Role:** Encodes `0` -> toggle `J/K` state, `1` -> hold state, paced by `TIMER_L` (`0x7`) for 33-cycle bit boundaries.
+* **Output:** Drives `D+` (`pin 0`) and `D-` (`pin 1`):
+  * Low-Speed Idle (`J` state): `D- = 1`, `D+ = 0`
+  * Low-Speed `K` state: `D- = 0`, `D+ = 1`
+  * End of Packet (`SE0` + `J`): `D+ = 0, D- = 0` for 2 bit times (`66` cycles), then `J` state for 1 bit time (`33` cycles).
 
-### CPU 1: NRZI Encoder & Pin Driver
-* **Input:** Reads bits from `SHARED_1`.
-* **Role:** Translates the logical bit stream into physical NRZI (Non-Return-to-Zero Inverted) bus states and drives the GPIO pins.
-  * *NRZI Rules:* A logical `0` forces the bus to **toggle** its state (J → K or K → J). A logical `1` forces the bus to **maintain** its current state.
-  * *Timing:* CPU 1 utilizes `TIMER_L` to strictly enforce the 33-cycle bit boundary.
-* **Output:** Drives `PIN_OUT` (Pin 0 = `D+`, Pin 1 = `D-`).
-  * Low-Speed Idle (J State): `D-` = 1, `D+` = 0.
-  * Low-Speed K State: `D-` = 0, `D+` = 1.
+---
 
-## End of Packet (EOP) Generation
-Because USB packets are variable length (due to bit stuffing) and require a precise End of Packet (EOP) sequence to terminate, the pipeline must know when the packet is finished.
-
-* **Mechanism:** The Host RP2040 will write a dummy byte to **`SHARED_3`** to signal EOP.
-* **Execution:** CPU 1, while waiting in its 33-cycle timer loop, will continuously poll the `FLAGS` register to check if `SHARED_3_valid` has been set by the Host.
-* **EOP Sequence:** If the EOP flag is detected, CPU 1 immediately aborts the normal bit stream and drives the SE0 (Single-Ended Zero) state (`D+` = 0, `D-` = 0) for 2 bit times (66 cycles), followed by a J-State for 1 bit time (33 cycles). It then returns to the Idle loop.
-
-## The SYNC Pattern
-The USB SYNC pattern is `K J K J K J K K`. In NRZI, this perfectly corresponds to transmitting the data byte `0x80` (`10000000` in binary, sent LSB first: `0 0 0 0 0 0 0 1`).
-The ASIC firmware requires no special logic for the SYNC pattern; the Host RP2040 simply prepends `0x80` as the first byte of every packet payload!
+## SYNC Pattern & v2 Notes
+* The USB SYNC pattern `K J K J K J K K` corresponds to `0x80` transmitted LSB-first in NRZI, prepended by the host in `RX_FIFO`.
+* **v2 ISA Note:** In `v2-sram-10core`, `FLAGS` (`0x8`) holds `{1'b0, overrun_flag, 4'b0000, flag_carry, flag_zero}` (shared-valid bits are handled via hardware stalling on `LOAD SHARED_0..3` rather than exposed in `FLAGS`), so packet-end / EOP signaling should use an in-band token in the bit stream or `SHARED_3` (`0xC`) consumer stall rather than polling `FLAGS` for `SHARED_3_valid`.

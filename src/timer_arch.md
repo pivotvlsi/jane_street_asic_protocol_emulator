@@ -1,27 +1,24 @@
 # Architecture and Understanding of `timer.v`
 
-`timer.v` implements a **16-bit countdown timer** for each CPU. Because the CPU itself is simple and operates strictly on 8-bit registers, the timer is accessed via two 8-bit memory-mapped registers: `TIMER_L` (address `0x7`) and `TIMER_H` (address `0x8`).
+[`timer.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/timer.v) implements a per-core **16-bit countdown timer** (`10` instances, one inside each `core_gen[k]` block of [`tt_um_protocol_emulator.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/tt_um_protocol_emulator.v)). It is exposed through two 8-bit MMIO addresses: `TIMER_L` (`0x7`) and `TIMER_H` (`0x8`).
 
-Here is a breakdown of how the timer functions and how it is used by the CPU:
+---
 
-## 1. Setting an 8-bit Delay (`TIMER_L`)
-When a CPU writes to `TIMER_L` (address `0x7`), the timer automatically:
-1. Clears the upper 8-bits (`count[15:8] <= 0`)
-2. Loads the provided 8-bit data into the lower 8-bits (`count[7:0] <= wdata`)
-3. Immediately starts the timer counting down (`running <= 1`).
+## 1. Setting an 8-Bit Delay (`TIMER_L` = `0x7`)
+When a core writes `ACC` to `TIMER_L` (`we_l == 1`):
+1. `count[7:0] <= wdata`
+2. `count[15:8] <= 8'h00` (auto-clears the upper byte)
+3. `running <= 1` (immediately starts counting down on subsequent cycles)
 
-This is a convenience feature allowing the CPU to trigger short delays (up to 255 clock cycles) with a single `STORE TIMER_L` instruction.
+## 2. Setting a 16-Bit Delay (`TIMER_H` = `0x8`)
+For delays longer than 255 clock cycles:
+1. Write the low byte to `TIMER_L` (`0x7`).
+2. Write the high byte to `TIMER_H` (`0x8`, `we_h == 1`), which loads `count[15:8] <= wdata` while preserving `count[7:0]` and sets `running <= 1`.
 
-## 2. Setting a 16-bit Delay (`TIMER_H`)
-If the CPU needs a delay longer than 255 clock cycles, it must perform two writes in sequence:
-1. First, it writes to `TIMER_L`. This sets the lower 8 bits and auto-clears the top half.
-2. Second, it writes to `TIMER_H` (address `0x8`). Writing to `TIMER_H` loads the upper 8 bits (`count[15:8] <= wdata`) without disturbing the lower bits, and explicitly starts the countdown.
+*(Note: Address `0x8` is dual-mapped — `STORE 0x8` writes `TIMER_H`, whereas `LOAD 0x8` reads the internal `FLAGS` register and clears `tx_overrun_k`.)*
 
-## 3. Counting and Output
-Once `running` is set, the timer decrements the full 16-bit `count` by 1 every clock cycle until it reaches `0`. 
-
-It provides two outputs back to the system:
-- **`rdata_l`**: Exposes the current live value of the lower 8-bits (`count[7:0]`). When the CPU reads `TIMER_L`, this is what it sees.
-- **`is_zero`**: A boolean flag that stays low until the full 16-bit counter hits `0`. 
-
-*(Note: Prior to removing the `mem_stall` logic from `top.v`, the `is_zero` signal was used to literally freeze the CPU's clock state whenever it tried to read `TIMER_L` before the timer had finished. Now that we have removed stalling, a CPU must actively poll `TIMER_L` in a loop in assembly to create a delay).*
+## 3. Countdown & Hardware Stalling
+While `running && count > 0`, `count` decrements by 1 every clock cycle (`clk`) and clears `running <= 0` when `count == 0`.
+* **`rdata_l`:** Returns `count[7:0]`.
+* **`is_zero`:** High iff `count == 16'd0`.
+* **Zero-Jitter Wait:** In [`tt_um_protocol_emulator.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/tt_um_protocol_emulator.v#L252), executing `LOAD TIMER_L` asserts `mem_stall_k` whenever `!timer_zero`, freezing the requesting core's pipeline until `count == 0`.

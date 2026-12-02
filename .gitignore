@@ -7,6 +7,8 @@ a.out
 *_assert.vh
 scratch/
 verif_output/
+verif/rtl_trace.txt
+physical_design/
 sim_build/
 sim_build_formal/
 __pycache__/

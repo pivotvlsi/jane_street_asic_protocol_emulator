@@ -18,10 +18,6 @@ INIT:
     SET1 1             // TMS = 1 (Default High)
     SET0 2             // TDI = 0
 
-    // Constant 1 in R7 for decrements
-    LOADI 1
-    STORE R7
-
 RESET_TAP:
     // Reset target TAP Controller: 5 consecutive TCK clocks with TMS=1
     // Guarantees transition to Test-Logic-Reset from any state
@@ -45,7 +41,8 @@ WAIT_RST_LOW:
     JMPNZ WAIT_RST_LOW
 
     LOAD R3
-    SUB R7
+    LOADIB 1
+    SUB
     STORE R3
     JMPNZ TAP_RST_LOOP
 
@@ -64,19 +61,19 @@ MAIN_LOOP:
 
     // Wait for Data Byte to shift
     LOAD RX_FIFO
-    STORE R4           // R4 = TX Data (TDI)
+    STORE R2           // R2 = TX Data (TDI)
     LOADI 0
-    STORE R5           // R5 = RX Data (TDO captured)
+    STORE SHARED_0     // SHARED_0 = RX Data (TDO captured)
 
     // Load bit counter (e.g. 8 bits)
     LOADI 8
     STORE R3
 
 SHIFT_LOOP:
-    // Check LSB or MSB of R4 for TDI
-    LOAD R4
+    // Check LSB of R2 for TDI
+    LOAD R2
     SHR
-    STORE R4
+    STORE R2
     JMPC TDI_ONE
 
 TDI_ZERO:
@@ -96,18 +93,19 @@ CLK_PULSE:
     SHR                // Shift bit 1
     SHR                // Shift bit 2
     SHR                // Carry = TDO (Pin 3)
-    LOAD R5
+    LOAD SHARED_0
     SHL
-    STORE R5
+    STORE SHARED_0
 
     SET0 0             // TCK = 0
 
     LOAD R3
-    SUB R7
+    LOADIB 1
+    SUB
     STORE R3
     JMPNZ SHIFT_LOOP
 
     // Push captured TDO result to Host TX FIFO
-    LOAD R5
+    LOAD SHARED_0
     STORE TX_FIFO
     JMP MAIN_LOOP

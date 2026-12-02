@@ -139,7 +139,7 @@ module spi_slave (
                             dec_core_onehot <= cur_onehot;
                             tx_bit0_ready <= (cur_rx_byte[7:4] == 4'h2) && cur_core_ok;
                         end else begin
-                            tx_bit0_ready <= dec_tx_rd;
+                            tx_bit0_ready <= 1'b0;
                             if (dec_sram_wr) begin
                                 // 16-bit SRAM instruction write (MSB then LSB)
                                 if (!is_inst_low) begin

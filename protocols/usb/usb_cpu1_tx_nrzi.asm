@@ -13,7 +13,7 @@ WAIT_FIRST_BIT:
     LOAD FLAGS
     STORE B
     LOADI 8            // SHARED_1 Valid mask
-    AND B
+    AND
     JMPNZ PROCESS_BIT
     JMP WAIT_FIRST_BIT
 
@@ -30,7 +30,7 @@ WAIT_NEXT_BIT:
     LOAD FLAGS
     STORE B
     LOADI 8            // SHARED_1 Valid mask
-    AND B
+    AND
     JMPNZ PROCESS_BIT
     JMP WAIT_NEXT_BIT
 
@@ -42,7 +42,7 @@ PROCESS_BIT:
 TOGGLE_CHECK:
     STORE B
     LOADI 1
-    SUB B
+    SUB
     JMPNZ EOP_SEQUENCE
     JMP HOLD_STATE     // If 1, hold state
     
@@ -79,7 +79,7 @@ TOGGLE_STATE:
     LOADI 1
     STORE B
     LOAD R2
-    XOR B
+    XOR
     STORE R2
     JMPNZ DRIVE_K
     

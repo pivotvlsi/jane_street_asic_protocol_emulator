@@ -1,39 +1,24 @@
 # Architecture and Understanding of `spi_slave.v`
 
-`spi_slave.v` is the bridge between the external microcontroller (the "Host", like an RP2040) and the four internal soft-cores. Because the Tiny Tapeout ASIC has a very limited number of pins, it's impossible to expose a full parallel data/address bus to program the CPUs. Instead, the design multiplexes all configuration and data streaming through a standard 4-wire SPI bus.
+[`spi_slave.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/spi_slave.v) bridges the external host MCU (such as an RP2040) and all **10 internal cores**, their **256 x 16 SRAMs**, their **20 hardware FIFOs**, and the **Universal CRC-32 engine** over a 4-wire **SPI Mode 0** interface (`CPOL = 0, CPHA = 0`).
 
-It operates as an SPI Mode 0 slave (shifts in on the rising edge of `sclk`, shifts out on the falling edge). 
+---
 
-## Transaction Structure
-When `spi_cs` (Chip Select) goes low, the very first byte it receives is interpreted as a **Command Byte**. All subsequent bytes sent while `spi_cs` remains low are treated as a continuous payload for that command.
+## 1. Synchronization & Registered Command Pipeline
 
-The SPI Slave doesn't actually need to know in advance how much data is being sent. It relies entirely on the `spi_cs` pin. As long as `spi_cs` remains LOW, the state machine will endlessly accept bits, grouping them into 8-bit bytes, and firing the appropriate write/read strobes.
+* **Clock Domain Crossing:** `spi_sclk` (`ui_in[1]`) passes through a 2-stage flip-flop synchronizer (`sclk_sync1`, `sclk_sync2`) clocked by the 50 MHz system clock `clk` to generate single-cycle `sclk_rise` and `sclk_fall` pulses.
+* **Transaction Framing (`spi_cs` on `ui_in[0]`):** While `spi_cs == 1`, all byte/instruction phase flags, bit counter (`bit_cnt`), and one-hot decode registers reset cleanly. When `spi_cs` drops LOW, the first 8-bit byte received on `spi_mosi` (`ui_in[2]`) is decoded on bit 7 (`bit_cnt == 3'd7`).
+* **Registered Command Decode (Timing Closure):** Rather than routing a high-fanout combinational mux from `cmd_byte`, bit 7 of the command byte registers one-hot control signals (`dec_sram_wr`, `dec_rx_wr`, `dec_tx_rd`, `dec_crc_wr`, `dec_core_onehot[9:0]`), keeping the 50 MHz SPI path shallow.
 
-When the host has finished sending the "last data," it simply raises the `spi_cs` pin HIGH. This immediately aborts the current transaction, resets the internal bit counter, and prepares the SPI Slave to expect a brand new Command Byte the next time the chip select goes low.
+---
 
-## Commands Supported
+## 2. Supported SPI Commands
 
-### 1. Programming the Split-Stream Instruction RAMs
-Due to the new 1-cycle pipeline architecture, each CPU has its instruction memory split into four separate parallel streams:
-- `OP` (Opcode stream, 128 nibbles)
-- `OP1` (First Operand stream, 64 nibbles)
-- `OP2` (Second Operand stream, 8 nibbles)
-- `JMP` (Jump Table, 16 entries of 16 bits)
+| Command Byte | Target | Direction | Payload & Hardware Action |
+| :--- | :--- | :--- | :--- |
+| **`0x00 .. 0x09`** | Core `0..9` Instruction SRAM | Host -> ASIC | Continuous stream of **16-bit instructions (MSB first, then LSB)**. Every second payload byte increments `sram_waddr` (starting from `0x00`) and pulses `sram_we[core]`. |
+| **`0x10 .. 0x19`** | Core `0..9` `RX_FIFO` | Host -> ASIC | Each payload byte pushes 8-bit data into the selected core's RX FIFO via `rx_fifo_we[core]`. |
+| **`0x20 .. 0x29`** | Core `0..9` `TX_FIFO` | ASIC -> Host | Selects the target core's TX FIFO via one-hot `tx_selected_byte` mask, drives `spi_miso` (`uo_out[0]`), and pulses `tx_fifo_re[core]` once per popped byte on the first payload bit (`tx_bit0_ready`). |
+| **`0x60 .. 0x6F`** | Universal CRC-32 Engine | Host -> ASIC | Writes `cmd_byte[3:0]` (`0x0..0xE`) in [`sarvatrika_chakriya_punaravritti.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/sarvatrika_chakriya_punaravritti.v) (`0x0` width, `0x1..0x4` polynomial, `0x5..0x8` seed, `0x9..0xC` XOR-out, `0xD` reflection flags, `0xE` re-seed trigger). |
 
-The SPI Slave supports distinct commands for each stream and CPU:
-- **CPU 0:** `0x00` (OP), `0x10` (OP1), `0x20` (OP2), `0x30` (JMP)
-- **CPU 1:** `0x01` (OP), `0x11` (OP1), `0x21` (OP2), `0x31` (JMP)
-- **CPU 2:** `0x08` (OP), `0x18` (OP1), `0x28` (OP2), `0x38` (JMP)
-- **CPU 3:** `0x09` (OP), `0x19` (OP1), `0x29` (OP2), `0x39` (JMP)
-
-For `OP`, `OP1`, and `OP2`, the SPI slave isolates the lower 4 bits of each received byte and writes it to the RAM.
-For `JMP`, each jump target is 16 bits wide, so the SPI slave groups every two bytes received into a 16-bit address and writes it to the jump table.
-All streams automatically auto-increment their respective internal address pointers with each write, allowing the host to quickly flash the firmware.
-
-### 2. Streaming Data to RX FIFOs (Commands: `0x02`, `0x03`, `0x0A`, `0x0B`)
-If a CPU is emulating a protocol that transmits data (like a UART transmitter), the host can supply that data by sending a write command (e.g., `0x02` for CPU 0). The SPI slave collects 8-bit bytes from the `spi_mosi` pin and pushes them directly into the CPU's `RX_FIFO` by asserting the `rx_fifo_we` strobe.
-
-### 3. Reading Data from TX FIFOs (Commands: `0x04`, `0x05`, `0x0C`, `0x0D`)
-Conversely, if a CPU is emulating a protocol that receives data from the outside world (like a UART receiver), it pushes that data into its `TX_FIFO`. The external host can read this data out by sending a read command (e.g., `0x04` for CPU 0). The SPI slave will pop an 8-bit byte from the FIFO using the `tx_fifo_re` strobe and shift it out bit-by-bit onto the `spi_miso` pin for the host to consume.
-
-Essentially, `spi_slave.v` is the "DMA Controller" that lets the outside world seamlessly flash programs and stream data into and out of the multi-core emulator!
+Invalid core IDs (`cmd_byte[3:0] > 4'd9`) yield `cur_core_ok == 0` (`cur_onehot == 10'd0`), safely ignoring out-of-range commands.

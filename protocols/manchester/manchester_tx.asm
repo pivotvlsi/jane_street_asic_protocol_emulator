@@ -19,9 +19,6 @@ INIT:
     SET0 0
     SET0 1
 
-    LOADI 1
-    STORE R7           // Constant 1 for decrement
-
 MAIN_LOOP:
     // Wait for byte to transmit from Host FIFO
     LOAD RX_FIFO
@@ -77,7 +74,8 @@ WAIT_ONE_HALF2:
 
 NEXT_BIT:
     LOAD R3
-    SUB R7
+    LOADIB 1
+    SUB
     STORE R3
     JMPNZ BIT_LOOP
 
