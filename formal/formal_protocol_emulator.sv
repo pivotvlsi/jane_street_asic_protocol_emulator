@@ -107,6 +107,8 @@ module \औपचारिक_सत्यापन_पीठिका  #(
             endcase
 
             // SVA Assertions (Yosys formal syntax)
+            // Tie abstract shadow count to DUT count so k-induction stays inductive
+            assert (\अपेक्षित_नलिका_संख्या  == \नलिका_परीक्षण_घटक .count);
             assert (\अपेक्षित_नलिका_संख्या  <= \नलिका_गम्भीरता );
             assert (\नलिका_रिक्ता_संकेत  == (\अपेक्षित_नलिका_संख्या  == 5'd0));
             assert (\नलिका_पूर्णा_संकेत  == (\अपेक्षित_नलिका_संख्या  == \नलिका_गम्भीरता ));

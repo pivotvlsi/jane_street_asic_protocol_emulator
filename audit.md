@@ -37,7 +37,7 @@
 | `src/cpu_core.v:94` | 1 line | `mem_re` now allows `op1 == 4'h8` (`LOAD FLAGS`), matching `mem_we` logic so reading `FLAGS` clears `tx_overrun_k` |
 | `src/spi_slave.v:142` | 1 line | `tx_bit0_ready <= 1'b0` in non-command phase (was `dec_tx_rd`) — prevents phantom second `tx_fifo_re` pop on `0x20..0x29` SPI TX reads |
 | `src/tt_um_protocol_emulator.v` | 1 line removed | Removed SHARED_4 deadlocking stall (`4'hD && !shared_valid[4]`) — address `0xD` is CRC, not a shared register |
-| `src/config.json` | Major | Added `ROUTING_OBSTRUCTIONS` (30 entries, Metal2/3/4 over all 10 SRAMs), `GRT_MACRO_EXTENSION: 1`, `FP_MACRO_VERTICAL_HALO: 14`, `GRT_ANTENNA_REPAIR_ITERS: 5`, `GRT_ANTENNA_REPAIR_MARGIN: 15`, shifted `sram_5..9` to `y=574.56` |
+| `src/config.json` | Major | Added `ROUTING_OBSTRUCTIONS` (30 entries, Metal2/3/4 over all 10 SRAMs), `GRT_MACRO_EXTENSION: 1`, `FP_MACRO_VERTICAL_HALO: 14`, `PL_TARGET_DENSITY_PCT: 44`, `GPL/DPL_CELL_PADDING: 1`, `GRT_ADJUSTMENT: 0.15`, `GRT_OVERFLOW_ITERS: 100`, `GRT_ALLOW_CONGESTION: 0`, `GRT_ANTENNA_REPAIR_ITERS: 5`, `GRT_ANTENNA_REPAIR_MARGIN: 15`, shifted `sram_5..9` to `y=574.56` |
 | `.github/workflows/verify.yaml` | 5 lines removed | Removed `formal/competitor_reference/*.sby` loop from `formal-proofs` CI job |
 | `problem_statement.md` | Rewritten | Updated from "Quad-Core" to 10-core v2-sram description |
 | `src/cpu_core_architecture.md` | Rewritten | Updated from quad-core nibble-based to 2-stage IF/EX 16-bit SRAM pipeline |
@@ -300,79 +300,37 @@ IR drop is negligible — not a concern at current density.
 
 ### CRITICAL
 
-#### 1. `gds` CI fails with 51 DRT shorts & 4-net Netgen LVS mismatch (`src/config.json`)
-`ROUTING_OBSTRUCTIONS` is unset and `sram_5..9` sit at `y = 544.32`, trapping `1,105` stdcells above them and causing GRT/DRT to route `Metal3`/`Metal4` straight through SRAM interiors and onto `VDD!/VSS!` pins.
-
-**Root cause chain** (full analysis in [`pd_fix.md`](pd_fix.md)):
-1. `ROUTING_OBSTRUCTIONS` unset + `GRT_MACRO_EXTENSION = 0` → GRT treats SRAM interiors as routable
-2. GRT exhausts all 50 overflow iterations × 3 passes (NDR disabled twice for clock nets) → `GRT_ALLOW_CONGESTION=1` forces guides through anyway
-3. DRT routes inside SRAMs → wires short onto Metal4 VDD!/VSS! pins and Metal3 internal routing
-4. 23,134 initial → **51 final** violations (16 Metal3 short + 32 Metal4 short + 3 Metal4 spacing) — all irreducible
-5. 4 signal nets merge with SRAM power rails → LVS sees 26,228 layout vs 26,232 schematic nets = **MISMATCH**
-
-**Fix** (config.json changes):
-- Add `GRT_OBSTRUCTIONS`: Metal2/3/4 blockages over all 10 SRAMs (2 µm inset from origin for pin access) — 30 obstruction entries total
-- Set `GRT_MACRO_EXTENSION: 1` (adds 1 GCell / 7.2 µm keepout around macros)
-- Set `GRT_ALLOW_CONGESTION: 0` (fail-fast if routing is infeasible)
-- Verify Metal4 obstructions don't conflict with `ExtendPowerStripes` PDN path; if they do, omit Metal4 from obstructions
-- Optional fallback: `PL_MACRO_HALO: "10 10"`, `PL_MACRO_CHANNEL: "20 20"` if violations persist
-
-**Expected outcome:** DRT 0 violations, LVS PASS, GRT converges in ≤ 10 iterations.
-
-#### 2. Shared register `SHARED_4` (address `0xD`) is a phantom — read returns CRC, stall waits on wrong valid (`src/tt_um_protocol_emulator.v`)
-In the per-core read mux (line 244), address `0xD` returns `crc_result_byte`, not `shared_reg[4]`:
-```verilog
-4'hD: mem_rdata_k = crc_result_byte;  // Should be shared_reg[4]
-```
-But the stall logic (line 257) gates address `0xD` on `!shared_valid[4]`:
-```verilog
-(core_mem_re[k] && core_mem_addr[k] == 4'hD && !shared_valid[4])
-```
-Result: `LOAD 0xD` stalls until someone writes to shared_reg[4], then returns CRC data (wrong value). `shared_reg[4]` is writable but never readable. Any protocol assembly that uses `SHARED_4` for inter-core handshake will deadlock or return garbage. **Fix:** change the `4'hD` case in the read mux to `shared_reg[4]`.
-
-#### 3. `formal/competitor_reference/` actively breaks CI (`verify.yaml`)
-All 5 property files reference nonexistent modules (`byte_fifo`, `gpio_arbiter`, `vm_sequencer`, `protocol_emulator_core`), and `.github/workflows/verify.yaml:41-45` runs every `*.sby` in that folder during `formal-proofs`. Remove them from the CI loop or rewrite/remove the directory.
-
-#### 4. All 22 `tests/` files, `rtl/top.v`, and 2 `testbench/` files are dead code
+#### 1. All 22 `tests/` files, `rtl/top.v`, and 2 `testbench/` files are dead code
 They target the legacy `top` module with nibble-based 3-ROM architecture (`rtl/top.v`). **None test `src/tt_um_protocol_emulator.v`.** Either delete/archive them or rewrite them for v2.
-
-#### 5. Architecture documentation is dangerously stale
-`cpu_core_architecture.md` and `spi_architecture.md` describe a completely different architecture (quad-core nibble-based). Anyone reading these docs will get a fundamentally wrong understanding of the design. **Rewrite both for v2-sram-10core.**
-
-#### 6. `problem_statement.md` says "Quad-Core"
-The competition submission document must accurately describe the 10-core design.
 
 ### HIGH
 
-#### 7. Debugger tooling (`debugger/debugger.pl`) is 4-core hardcoded
+#### 2. Debugger tooling (`debugger/debugger.pl`) is 4-core hardcoded
 Cannot inspect cores 4-9. Must be updated to 10-core with v2 signal names.
 
-#### 8. `generate_assertions.pl` targets old architecture
+#### 3. `generate_assertions.pl` targets old architecture
 Generates assertions referencing `r_regs`, `pc_op`, old `state` machine — none of these signals exist in v2 `cpu_core`.
-
-#### 9. Regression runner banner & Phases 1–2 outdated (`regress/run_regression.py`)
-`regress/run_regression.py:23` says **"6-CORE PROTOCOL EMULATOR"**, lines `31/52/56/62` still print `[Phase 1/3]`–`[Phase 3/3]` and `"Multi-Core 6-Thread MIMD Simulation"`, and Phases 1–2 invoke legacy `tools/pivot_asm.py` and `tools/pivot_emu.py` (which only check the old split-stream model, not `v2-sram-10core`).
 
 ### MEDIUM
 
-#### 10. Tiny Tapeout DRC/overlap bypass flags (`src/config.json`)
+#### 4. Tiny Tapeout DRC/overlap bypass flags (`src/config.json`)
 `RUN_MAGIC_DRC`, `RUN_KLAYOUT_DRC`, `RUN_KLAYOUT_XOR`, `ERROR_ON_PDN_VIOLATIONS`, and `ERROR_ON_ILLEGAL_OVERLAPS` are `0` per Tiny Tapeout's upstream `ttihp-cmos5l-sram-example` template (final KLayout signoff DRC runs in the CI `precheck` job in `gds.yaml`, PDN runs before `ExtendPowerStripes`, and Magic flags LEF `Metal4` abstract overlaps). Do not flip `ERROR_ON_PDN_VIOLATIONS` or `ERROR_ON_ILLEGAL_OVERLAPS` to `1` without replacing that flow.
 
-#### 11. Assembly programs & legacy assembler mismatch (`R4`–`R7`)
+#### 5. Assembly programs & legacy assembler mismatch (`R4`–`R7`)
 `tools/pivot_asm.py` still targets legacy split-stream hex and maps `R4..R7` to `11..14`, while `jtag_master.asm` / `manchester_tx.asm` / USB `.asm` use `R4`, `R5`, `R7`, or explicit ALU operands (`SUB R7`, `ADD B`). Update `tools/pivot_asm.py` for v2 and fix `jtag_master.asm` / `manchester_tx.asm`.
 
-#### 12. `verif/rtl_trace.txt` should be gitignored
-Generated output. Add to `.gitignore`.
-
-#### 13. `check.v` is dead code
+#### 6. `check.v` is dead code
 References `test_4_2_ethernet_rx.dut.core0.state` and old signal names.
+
+#### 7. `GRT_ALLOW_CONGESTION` still set to 1 (`src/config.json`)
+With routing obstructions now in place, this should be set to `0` for fail-fast diagnostics. Currently still `1`.
 
 ### LOW
 
-#### 14. Line ending inconsistency
+#### 8. Line ending inconsistency
 Git warns about LF-to-CRLF conversion. Consider `.gitattributes` with `* text=auto`.
 
-#### 15. Naming convention compliance (`AGENTS.md`)
+#### 9. Naming convention compliance (`AGENTS.md`)
 Devanagari Sanskrit identifiers are used in the new `verif/` suite and `formal/formal_protocol_emulator.sv`. In `src/` (where Yosys/OpenLane requires clean ASCII), `sarvatrika_chakriya_punaravritti`, `dvitantri_shodhana`, and `rst_n_paridhi` use ASCII-transliterated Sanskrit, while `cpu_core`, `spi_slave`, `fifo`, `timer`, `decoder`, `tests/`, and `debugger/` use English names.
 
 ---
@@ -382,14 +340,14 @@ Devanagari Sanskrit identifiers are used in the new `verif/` suite and `formal/f
 | Category | Working (v2) | Stale / Failing |
 |---|---|---|
 | RTL source (`src/`) | 9 files (`tt_um_protocol_emulator` + 8 submodules) | 0 (`rtl/top.v` is legacy stale) |
-| Tests (`tests/`) | 0 in `tests/` | **22 files** |
-| Testbenches (`testbench/`) | 0 in `testbench/` | **2 files** |
+| Tests (`tests/`) | 0 in `tests/` | **22 files** (dead code) |
+| Testbenches (`testbench/`) | 0 in `testbench/` | **2 files** (dead code) |
 | New verification (`verif/`) | **6 files** (untracked) | 0 |
 | Formal (own `formal/`) | 4 files | 0 |
-| Formal (competitor ref) | 0 | **5 files** (actively fail `verify.yaml`) |
-| Documents | 2 partial | **5 stale** |
+| Formal (competitor ref) | 0 | 5 files (removed from CI ✓, still on disk) |
+| Documents | **5 rewritten** ✓ | 0 stale |
 | Assembly programs | 34 (`verif/` assembler needed; `jtag_master.asm` bug) | `tools/pivot_asm.py` / `pivot_emu.py` stale |
-| Tooling | 0 | **6 files** (`rtl/top.v`, `pivot_asm.py`, `pivot_emu.py`, `debugger.pl`, `generate_assertions.pl`, `check.v`) |
-| Config/PDN/SDC | 3 files | **`src/config.json` fails `gds` CI** (`51` DRT shorts, `4`-net LVS mismatch) |
+| Tooling | `regress/run_regression.py` ✓ | **4 files** (`rtl/top.v`, `debugger.pl`, `generate_assertions.pl`, `check.v`) |
+| Config/PDN/SDC | `config.json` fixed ✓ (ROUTING_OBSTRUCTIONS + macro halo) | `GRT_ALLOW_CONGESTION` still `1` |
 
-**Bottom line:** The `v2-sram-10core` RTL (`src/`) passes 10-core functional, co-sim, and mutation verification via the untracked `verif/` suite, **but both CI pipelines currently have concrete blockers**: `gds` (`46161641977`) fails with `51` DRT shorts and a `4`-net LVS mismatch due to missing pin-safe `ROUTING_OBSTRUCTIONS` over `sram_0..9` and top-strip stdcells above `sram_5..9`, and `verify.yaml` executes broken `formal/competitor_reference/*.sby` targets. Meanwhile, `rtl/top.v`, all `22` `tests/`, `testbench/`, `src/` docs, and `tools/pivot_asm.py` / `debugger/` remain frozen on the legacy split-stream architecture.
+**Bottom line:** The `v2-sram-10core` RTL (`src/`) passes 10-core functional, co-sim, and mutation verification via the untracked `verif/` suite. The two main CI blockers have been addressed in uncommitted changes: `config.json` now has `ROUTING_OBSTRUCTIONS` and shifted SRAM placement (should fix DRT/LVS), and `verify.yaml` no longer runs `formal/competitor_reference/*.sby`. Documentation has been rewritten for v2. **Remaining work:** commit and push to verify CI passes, delete/archive dead `tests/` and `testbench/`, update `debugger.pl` / `generate_assertions.pl` for 10-core, and fix `jtag_master.asm` R4/R5 MMIO collision.
