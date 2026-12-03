@@ -75,6 +75,9 @@ module \औपचारिक_सत्यापन_पीठिका  #(
     wire [7:0] \नलिका_दत्त_निर्गम ;
     wire      \नलिका_रिक्ता_संकेत ;
     wire      \नलिका_पूर्णा_संकेत ;
+`ifdef FORMAL
+    wire [4:0] \नलिका_वास्तविक_संख्या ;
+`endif
 
     fifo #(.DEPTH(\नलिका_गम्भीरता )) \नलिका_परीक्षण_घटक  (
         .clk(clk),
@@ -85,6 +88,9 @@ module \औपचारिक_सत्यापन_पीठिका  #(
         .re(\नलिका_पठन_संकेत ),
         .empty(\नलिका_रिक्ता_संकेत ),
         .full(\नलिका_पूर्णा_संकेत )
+`ifdef FORMAL
+        , .\नलिका_गणना (\नलिका_वास्तविक_संख्या )
+`endif
     );
 
     // Track FIFO abstract depth count & initial reset assumption for BMC/k-induction
@@ -108,7 +114,9 @@ module \औपचारिक_सत्यापन_पीठिका  #(
 
             // SVA Assertions (Yosys formal syntax)
             // Tie abstract shadow count to DUT count so k-induction stays inductive
-            assert (\अपेक्षित_नलिका_संख्या  == \नलिका_परीक्षण_घटक .count);
+`ifdef FORMAL
+            assert (\अपेक्षित_नलिका_संख्या  == \नलिका_वास्तविक_संख्या );
+`endif
             assert (\अपेक्षित_नलिका_संख्या  <= \नलिका_गम्भीरता );
             assert (\नलिका_रिक्ता_संकेत  == (\अपेक्षित_नलिका_संख्या  == 5'd0));
             assert (\नलिका_पूर्णा_संकेत  == (\अपेक्षित_नलिका_संख्या  == \नलिका_गम्भीरता ));

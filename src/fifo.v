@@ -14,6 +14,9 @@ module fifo #(
     
     output wire       empty,
     output wire       full
+`ifdef FORMAL
+    , output wire [4:0] \नलिका_गणना
+`endif
 );
 
     reg [7:0] mem [0:DEPTH-1];
@@ -23,6 +26,9 @@ module fifo #(
     
     assign empty = (count == 0);
     assign full  = (count == DEPTH);
+`ifdef FORMAL
+    assign \नलिका_गणना  = count;
+`endif
     
 
     
