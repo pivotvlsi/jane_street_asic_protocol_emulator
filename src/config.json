@@ -16,7 +16,7 @@
     "flow": "Classic",
     "substituting_steps": {
       "+Odb.ApplyDEFTemplate": "Project.ExtendPowerStripes",
-      "-OpenROAD.IRDropReport": null
+      "OpenROAD.IRDropReport": null
     }
   },
 
