@@ -10,10 +10,15 @@ Includes:
 """
 
 from dataclasses import dataclass
+import io
 import os
 import subprocess
 import sys
 from typing import Dict, List, Tuple
+
+if sys.stdout.encoding and sys.stdout.encoding.lower().replace("-", "") != "utf8":
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace")
 
 
 आदेश_संकेत_सारणी: Dict[str, int] = {
@@ -201,19 +206,124 @@ def दश_केन्द्र_कार्यक्रमाः() -> Dict[str
     return {नाम: संयोजकः.संयोजनम्(नाम, पङ्क्तयः) for नाम, पङ्क्तयः in स्रोत_सारणी.items()}
 
 
-def वेरीलॉग_परीक्षण_चालनम्(नाम: str, परीक्षण_सञ्चिका: str, अपेक्षित_पताका: str) -> bool:
-    """Compiles and simulates a full-chip tt_um_protocol_emulator testbench."""
+def अतिरिक्त_परीक्षा_कार्यक्रमाः() -> Dict[str, संयोजित_कार्यक्रमः]:
+    """Builds firmware programs for ISA, 16-bit timer, I2C, RX stall, debug, and CRC tests."""
+    संयोजकः = द्वितीय_संस्करण_संयोजक()
+    स्रोत_सारणी: Dict[str, List[str]] = {
+        "core2_isa_flags": [
+            "LOADI 0x05", "STORE B", "SUB",
+            "JMPNZ isa_err", "JMPC isa_err",
+            "LOADI 0x03", "STORE R2",
+            "LOADI 0x05", "STORE B",
+            "LOAD R2", "SUB",
+            "JMPC sub_ok",
+            "LOADI 0xEE", "STORE TX_FIFO",
+            "sub_ok:",
+            "STORE TX_FIFO",
+            "LOAD FLAGS", "STORE TX_FIFO",
+            "LOADI 0x81", "SHL",
+            "JMPC shl_ok",
+            "JMP isa_err",
+            "shl_ok:",
+            "SHR", "JMPC isa_err",
+            "SHR", "STORE TX_FIFO",
+            "LOAD FLAGS", "STORE TX_FIFO",
+            "LOADI 0xF0", "LOADIB 0x5A", "AND", "STORE TX_FIFO",
+            "LOADI 0xF0", "LOADIB 0x5A", "XOR", "STORE TX_FIFO",
+            "spin:", "JMP spin",
+            "isa_err:", "LOADI 0xEE", "STORE TX_FIFO", "JMP spin",
+        ],
+        "core3_timer16": [
+            "LOADI 0x10", "STORE TIMER_L",
+            "LOADI 0x01", "STORE TIMER_H",
+            "LOAD TIMER_L",
+            "LOADI 0xA1", "STORE TX_FIFO",
+            "spin:", "JMP spin",
+        ],
+        "core4_rx_stall": [
+            "LOAD RX_FIFO",
+            "LOADIB 0xFF", "XOR",
+            "STORE TX_FIFO",
+            "spin:", "JMP spin",
+        ],
+        "core0_i2c_master": [
+            "SET0 0", "SET0 1", "LOADI 0x00", "STORE PIN_DIR",
+            "LOADI 8", "STORE TIMER_L", "LOAD TIMER_L",
+            "LOADI 0x02", "STORE PIN_DIR",   # START: SDA=0 while SCL=1
+            "LOADI 4", "STORE TIMER_L", "LOAD TIMER_L",
+            "LOADI 0x03", "STORE PIN_DIR",   # SCL=0, SDA=0
+            "LOADI 0xA0", "STORE R2",
+            "LOADI 8", "STORE R3",
+            "bit_loop:",
+            "LOAD R2", "SHL", "STORE R2",
+            "JMPC sda_hi",
+            "LOADI 0x03", "STORE PIN_DIR",   # bit=0 -> drive SDA low
+            "JMP scl_hi",
+            "sda_hi:",
+            "LOADI 0x01", "STORE PIN_DIR",   # bit=1 -> release SDA
+            "scl_hi:",
+            "LOADI 2", "STORE TIMER_L", "LOAD TIMER_L",
+            "LOAD PIN_DIR", "LOADIB 0x0E", "AND", "STORE PIN_DIR", # SCL=1
+            "LOADI 4", "STORE TIMER_L", "LOAD TIMER_L",
+            "LOAD PIN_DIR", "LOADIB 0x01", "XOR", "STORE PIN_DIR", # SCL=0
+            "LOAD R3", "LOADIB 1", "SUB", "STORE R3", "JMPNZ bit_loop",
+            "LOADI 0x01", "STORE PIN_DIR",   # ACK clock: release SDA
+            "LOADI 2", "STORE TIMER_L", "LOAD TIMER_L",
+            "LOADI 0x00", "STORE PIN_DIR",   # SCL=1
+            "LOADI 4", "STORE TIMER_L", "LOAD TIMER_L",
+            "LOAD PIN_STATE", "LOADIB 0x02", "AND",
+            "JMPNZ nack_err",
+            "LOADI 0xAC", "STORE R2", "JMP ack_done",
+            "nack_err:", "LOADI 0xEE", "STORE R2",
+            "ack_done:",
+            "LOADI 0x03", "STORE PIN_DIR",   # SCL=0, SDA=0
+            "LOADI 2", "STORE TIMER_L", "LOAD TIMER_L",
+            "LOADI 0x02", "STORE PIN_DIR",   # STOP: SCL=1 while SDA=0
+            "LOADI 3", "STORE TIMER_L", "LOAD TIMER_L",
+            "LOADI 0x00", "STORE PIN_DIR",   # STOP: release SDA=1
+            "LOAD R2", "STORE TX_FIFO",
+            "spin:", "JMP spin",
+        ],
+        "core7_dbg_target": [
+            "SET1 0", "SET1 1", "SET0 2", "SET0 3",
+            "LOADI 0x05", "STORE PIN_DIR",
+            "LOADI 0x22", "STORE R2",
+            "LOADI 0x33", "STORE R3",
+            "LOADI 0xF0", "LOADIB 0x20", "ADD", # acc=0x10, C=1, Z=0
+            "LOADI 0x7B", "STORE B",            # B=0x7B (C=1 preserved)
+            "LOADI 0x7A",                       # ACC=0x7A, Z=0, C=1
+            "spin:", "JMP spin",
+        ],
+        "core9_crc_multi": [
+            "LOAD RX_FIFO", "STORE CRC_DATA",
+            "LOAD RX_FIFO", "STORE CRC_DATA",
+            "NOP", "NOP", "NOP", "NOP",
+            "LOADI 0x00", "STORE CRC_CTRL", "NOP",
+            "LOAD CRC_DATA", "STORE TX_FIFO",
+            "LOADI 0x01", "STORE CRC_CTRL", "NOP",
+            "LOAD CRC_DATA", "STORE TX_FIFO",
+            "spin:", "JMP spin",
+        ],
+    }
+    return {नाम: संयोजकः.संयोजनम्(नाम, पङ्क्तयः) for नाम, पङ्क्तयः in स्रोत_सारणी.items()}
+
+
+def वेरीलॉग_परीक्षण_चालनम्(नाम: str, परीक्षण_सञ्चिका: str, अपेक्षित_पताका: str, अतिरिक्त_सञ्चिकाः: List[str] = None) -> bool:
+    """Compiles and simulates a Verilog testbench (full-chip or standalone formal)."""
     निर्गम_सञ्चिका = f"verif_output/{os.path.splitext(os.path.basename(परीक्षण_सञ्चिका))[0]}.vvp"
     os.makedirs("verif_output", exist_ok=True)
-    संकलन_आदेशः = [
-        "iverilog", "-g2012", "-DSIM", "-o", निर्गम_सञ्चिका,
+    स्रोत_सूची = अतिरिक्त_सञ्चिकाः if अतिरिक्त_सञ्चिकाः is not None else [
         "verif/RM_IHPSG13_1P_256x16_c2_bm_bist_sim.v",
         "src/decoder.v", "src/cpu_core.v", "src/timer.v", "src/fifo.v",
         "src/sarvatrika_chakriya_punaravritti.v", "src/spi_slave.v",
         "src/dvitantri_shodhana.v", "src/tt_um_protocol_emulator.v",
+    ]
+    संकलन_आदेशः = [
+        "iverilog", "-g2012", "-DSIM", "-o", निर्गम_सञ्चिका,
+        *स्रोत_सूची,
         परीक्षण_सञ्चिका,
     ]
-    संकलन_फलम् = subprocess.run(संकलन_आदेशः, capture_output=True, text=True)
+    संकलन_फलम् = subprocess.run(संकलन_आदेशः, capture_output=True, encoding="utf-8", errors="replace")
     if संकलन_फलम्.returncode != 0:
         print(f"  [FAIL] {नाम}: Compile error:\n{संकलन_फलम्.stderr}")
         return False
@@ -246,7 +356,7 @@ def वेरीलॉग_परीक्षण_चालनम्(नाम: st
     with open(निर्गम_सञ्चिका, "w", encoding="utf-8") as सञ्चिका:
         सञ्चिका.write("".join(संशोधित_पङ्क्तयः))
 
-    अनुकरण_फलम् = subprocess.run(["vvp", निर्गम_सञ्चिका], capture_output=True, text=True)
+    अनुकरण_फलम् = subprocess.run(["vvp", निर्गम_सञ्चिका], capture_output=True, encoding="utf-8", errors="replace")
     if अनुकरण_फलम्.returncode != 0 or "FAILED" in अनुकरण_फलम्.stdout or अपेक्षित_पताका not in अनुकरण_फलम्.stdout:
         print(f"  [FAIL] {नाम}: Simulation failed:\n{अनुकरण_फलम्.stdout}\n{अनुकरण_फलम्.stderr}")
         return False
@@ -258,7 +368,7 @@ def वेरीलॉग_परीक्षण_चालनम्(नाम: st
 def मुख्य_कार्यम्() -> None:
     संयोजिताः = दश_केन्द्र_कार्यक्रमाः()
     if "--dump-hex" in sys.argv:
-        for नाम, कार्यम् in संयोजिताः.items():
+        for नाम, कार्यम् in {**संयोजिताः, **अतिरिक्त_परीक्षा_कार्यक्रमाः()}.items():
             शब्द_पङ्क्ति = ", ".join(f"16'h{शब्द:04X}" for शब्द, _ in कार्यम्.शब्दाः)
             print(f"// {नाम} ({len(कार्यम्.शब्दाः)} words)\n{शब्द_पङ्क्ति}\n")
         लो_३१, उच्च_३१ = सार्वत्रिक_चक्रिय_गणक(0x31)
@@ -267,16 +377,27 @@ def मुख्य_कार्यम्() -> None:
         print(f"// CRC16-IBM(0xA5) = lo:0x{लो_ए५:02X}, hi:0x{उच्च_ए५:02X}")
         return
 
+    औपचारिक_स्रोत = [
+        "src/dvitantri_shodhana.v", "src/fifo.v", "formal/formal_protocol_emulator.sv",
+    ]
     परीक्षण_सूची = [
         ("10-Core Simultaneous Multi-Protocol (Core 0..9 + uio[3:0] & uio[7:4])",
-         "verif/tb_10core_simultaneous.v", "10CORE_SIMULTANEOUS_PASS"),
+         "verif/tb_10core_simultaneous.v", "10CORE_SIMULTANEOUS_PASS", None),
         ("Upper 4 CPUs Edge Cases (Core 6..9 SPI/FIFO/Pin/Dbg/Shared/Overrun)",
-         "verif/tb_upper_cores_edge_cases.v", "UPPER_4_CORES_EDGE_CASES_PASS"),
+         "verif/tb_upper_cores_edge_cases.v", "UPPER_4_CORES_EDGE_CASES_PASS", None),
+        ("ISA Flags, 16b Timer, I2C, RX Stall, CRC-8/16 XOR-Out & Priority",
+         "verif/tb_isa_crc_timer_i2c_cases.v", "ISA_CRC_TIMER_I2C_PASS", None),
+        ("CAN 2.0A TX/RX Stuffing + ARM SWD + JTAG TAP Simultaneous",
+         "verif/tb_can_swd_jtag_simultaneous.v", "CAN_SWD_JTAG_SIMULTANEOUS_PASS", None),
+        ("SPI Modes 1/2/3 + I2C Slave Simultaneous Cross-Domain",
+         "verif/tb_spi_modes_i2c_slave_simultaneous.v", "SPI_MODES_I2C_SLAVE_SIMULTANEOUS_PASS", None),
+        ("Formal SVA Bounded Assertions (FIFO DEPTH=8 + Pin Non-Contention)",
+         "formal/tb_formal_assertions.v", "सर्व-औपचारिक-प्रमाणानि सिद्धानि!", औपचारिक_स्रोत),
     ]
     सफल_संख्या = 0
-    for नाम, सञ्चिका, पताका in परीक्षण_सूची:
+    for नाम, सञ्चिका, पताका, स्रोत in परीक्षण_सूची:
         if os.path.exists(सञ्चिका):
-            if वेरीलॉग_परीक्षण_चालनम्(नाम, सञ्चिका, पताका):
+            if वेरीलॉग_परीक्षण_चालनम्(नाम, सञ्चिका, पताका, स्रोत):
                 सफल_संख्या += 1
         else:
             print(f"  [FAIL] Missing testbench: {सञ्चिका}")

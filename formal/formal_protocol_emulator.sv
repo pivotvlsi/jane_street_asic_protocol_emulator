@@ -111,17 +111,18 @@ module \औपचारिक_सत्यापन_पीठिका  #(
                 2'b01: \अपेक्षित_नलिका_संख्या  <= \अपेक्षित_नलिका_संख्या  - 1'b1;
                 default: \अपेक्षित_नलिका_संख्या  <= \अपेक्षित_नलिका_संख्या ;
             endcase
-
-            // SVA Assertions (Yosys formal syntax)
-            // Tie abstract shadow count to DUT count so k-induction stays inductive
-`ifdef FORMAL
-            assert (\अपेक्षित_नलिका_संख्या  == \नलिका_वास्तविक_संख्या );
-`endif
-            assert (\अपेक्षित_नलिका_संख्या  <= \नलिका_गम्भीरता );
-            assert (\नलिका_रिक्ता_संकेत  == (\अपेक्षित_नलिका_संख्या  == 5'd0));
-            assert (\नलिका_पूर्णा_संकेत  == (\अपेक्षित_नलिका_संख्या  == \नलिका_गम्भीरता ));
-            assert (!(\नलिका_रिक्ता_संकेत  && \नलिका_पूर्णा_संकेत ));
         end
+    end
+
+    // Combinational state invariants (checked every step under multiclock induction)
+    always @(*) begin
+`ifdef FORMAL
+        assert (\अपेक्षित_नलिका_संख्या  == \नलिका_वास्तविक_संख्या );
+`endif
+        assert (\अपेक्षित_नलिका_संख्या  <= \नलिका_गम्भीरता );
+        assert (\नलिका_रिक्ता_संकेत  == (\अपेक्षित_नलिका_संख्या  == 5'd0));
+        assert (\नलिका_पूर्णा_संकेत  == (\अपेक्षित_नलिका_संख्या  == \नलिका_गम्भीरता ));
+        assert (!(\नलिका_रिक्ता_संकेत  && \नलिका_पूर्णा_संकेत ));
     end
 
     always @(posedge clk) begin

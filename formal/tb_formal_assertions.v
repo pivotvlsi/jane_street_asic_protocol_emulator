@@ -52,8 +52,8 @@ module tb_formal_assertions;
         rst_n = 1;
         #20;
 
-        // Bounded Model Check: Push 4 bytes into FIFO and verify levels and assertions
-        for (\आवृत्ति_संख्या  = 0; \आवृत्ति_संख्या  < 4; \आवृत्ति_संख्या  = \आवृत्ति_संख्या  + 1) begin
+        // Bounded Model Check: Push 8 bytes (DEPTH=8) into FIFO and verify full flag
+        for (\आवृत्ति_संख्या  = 0; \आवृत्ति_संख्या  < 8; \आवृत्ति_संख्या  = \आवृत्ति_संख्या  + 1) begin
             @(posedge clk);
             \सत्यापन_घटक .\नलिका_दत्त_निवेश  = 8'h10 + \आवृत्ति_संख्या ;
             \सत्यापन_घटक .\नलिका_लेखन_संकेत  = 1'b1;
@@ -75,9 +75,13 @@ module tb_formal_assertions;
         @(posedge clk);
         \सत्यापन_घटक .\नलिका_लेखन_संकेत  = 1'b0;
 
-        // Pop 4 bytes from FIFO and verify emptiness & no overflow overwrite
-        for (\आवृत्ति_संख्या  = 0; \आवृत्ति_संख्या  < 4; \आवृत्ति_संख्या  = \आवृत्ति_संख्या  + 1) begin
+        // Pop 8 bytes from FIFO and verify order, emptiness & no overflow overwrite
+        for (\आवृत्ति_संख्या  = 0; \आवृत्ति_संख्या  < 8; \आवृत्ति_संख्या  = \आवृत्ति_संख्या  + 1) begin
             @(posedge clk);
+            if (\सत्यापन_घटक .\नलिका_दत्त_निर्गम  !== (8'h10 + \आवृत्ति_संख्या [7:0])) begin
+                $display("FAILED: नलिका पठन क्रम भङ्गः exp=%02x got=%02x", 8'h10 + \आवृत्ति_संख्या [7:0], \सत्यापन_घटक .\नलिका_दत्त_निर्गम );
+                $finish;
+            end
             if (\सत्यापन_घटक .\नलिका_दत्त_निर्गम  == 8'hEE) begin
                 $display("FAILED: नलिका पूर्ण लेखन रक्षण भङ्गः (FIFO overflow overwrite)");
                 $finish;

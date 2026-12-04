@@ -1,248 +1,289 @@
-"""Cocotb Verification Suite for Jane Street ASIC 6-Core Protocol Emulator.
+"""Cocotb verification suite for the 10-Core 2nd-Gen Universal Protocol Emulator."""
 
-Inspired by industry/competitor benchmarks (WilliamZhang20/protocol-emulator)
-featuring deterministic protocol verification, FIFO streaming, bidirectional UIO
-arbitration, and Two-Wire Debug (dvitantri_shodhana) control.
-"""
-
+import os
+import sys
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
+_संयोजक_मार्ग = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "verif"))
+if _संयोजक_मार्ग not in sys.path:
+    sys.path.insert(0, _संयोजक_मार्ग)
 
-async def start_clock(dut):
-    clock = Clock(dut.clk, 20, unit="ns")  # 50 MHz
-    cocotb.start_soon(clock.start())
+from dasha_kendra_pariksha import द्वितीय_संस्करण_संयोजक, सार्वत्रिक_चक्रिय_गणक
 
 
-async def reset_dut(dut):
-    dut.rst_n.value = 0
-    dut.ena.value = 1
-    dut.ui_in.value = 0x01  # spi_cs = 1 inactive
-    dut.uio_in.value = 0x00
+async def घड़ी_आरम्भ(परीक्ष्यम्):
+    """Starts 50 MHz system clock, clears SRAM banks to NOP, and applies clean reset."""
+    cocotb.start_soon(Clock(परीक्ष्यम्.clk, 20, unit="ns").start())
+    परीक्ष्यम्.ena.value = 1
+    परीक्ष्यम्.rst_n.value = 0
+    परीक्ष्यम्.ui_in.value = 0x01  # ui_in[0] = spi_cs idle high
+    परीक्ष्यम्.uio_in.value = 0
+    for क in range(10):
+        स्मृतिः = getattr(परीक्ष्यम्, f"sram_{क}").mem
+        for प in range(64):
+            स्मृतिः[प].value = 0x6000
     await Timer(100, unit="ns")
-    dut.rst_n.value = 1
-    await Timer(100, unit="ns")
+    परीक्ष्यम्.rst_n.value = 1
+    await RisingEdge(परीक्ष्यम्.clk)
 
 
-async def spi_write_byte(dut, byte: int):
-    """SPI Mode 0 byte transfer matching tb_uart.v task."""
-    current_ui = int(dut.ui_in.value)
-    for i in range(7, -1, -1):
-        bit = (byte >> i) & 1
-        current_ui = (current_ui & ~0x04) | (bit << 2)  # MOSI = ui_in[2]
-        dut.ui_in.value = current_ui
-        await Timer(100, unit="ns")
-        current_ui = current_ui | 0x02                  # SCLK = ui_in[1] = 1
-        dut.ui_in.value = current_ui
-        await Timer(100, unit="ns")
-        current_ui = current_ui & ~0x02                 # SCLK = 0
-        dut.ui_in.value = current_ui
+async def शोधक_सन्देश(परीक्ष्यम्, सन्देशः: int) -> int:
+    """Executes a 16-bit Two-Wire Debug transaction (ui_in[3]=dbg_sclk, ui_in[2]=dbg_din, uo_out[7]=dbg_dout)."""
+    प्रतिक्रिया = 0
+    आधारम् = int(परीक्ष्यम्.ui_in.value) & 0xF3  # Clear bit 2 (din) and bit 3 (sclk)
+    for ब in range(15, -1, -1):
+        बिट = (सन्देशः >> ब) & 1
+        परीक्ष्यम्.ui_in.value = आधारम् | (बिट << 2)
+        await Timer(40, unit="ns")
+        परीक्ष्यम्.ui_in.value = आधारम् | (बिट << 2) | 0x08  # dbg_sclk=1
+        await Timer(40, unit="ns")
+        परीक्ष्यम्.ui_in.value = आधारम् | (बिट << 2)         # dbg_sclk=0
+        await Timer(20, unit="ns")
+        निर्गमः = (int(परीक्ष्यम्.uo_out.value) >> 7) & 1
+        प्रतिक्रिया = (प्रतिक्रिया << 1) | निर्गमः
     await Timer(60, unit="ns")
+    return प्रतिक्रिया
+
+
+async def सर्व_केन्द्र_विरामः(परीक्ष्यम्):
+    """Halts all 10 CPU cores via Two-Wire Debug."""
+    for क in range(10):
+        await शोधक_सन्देश(परीक्ष्यम्, 0x4001 | (क << 10))
+
+
+async def केन्द्र_संचालनम्(परीक्ष्यम्, केन्द्रः: int, विरामः: bool = False):
+    """Resumes or halts a single CPU core via Two-Wire Debug."""
+    आदेशः = (0x4001 if विरामः else 0x4000) | (केन्द्रः << 10)
+    await शोधक_सन्देश(परीक्ष्यम्, आदेशः)
+
+
+async def एस्_पी_आइ_अष्टक(परीक्ष्यम्, दत्तम्: int) -> int:
+    """Shifts one byte over Mode-0 SPI (ui_in[0]=cs, ui_in[1]=sclk, ui_in[2]=mosi, uo_out[0]=miso)."""
+    प्राप्तम् = 0
+    for ब in range(7, -1, -1):
+        मोसी = (दत्तम् >> ब) & 1
+        परीक्ष्यम्.ui_in.value = 0x00 | (मोसी << 2)
+        await Timer(40, unit="ns")
+        परीक्ष्यम्.ui_in.value = 0x02 | (मोसी << 2)  # sclk=1
+        await Timer(20, unit="ns")
+        मीसो = int(परीक्ष्यम्.uo_out.value) & 1
+        प्राप्तम् = (प्राप्तम् << 1) | मीसो
+        await Timer(20, unit="ns")
+        परीक्ष्यम्.ui_in.value = 0x00 | (मोसी << 2)  # sclk=0
+    return प्राप्तम्
+
+
+async def एस्_पी_आइ_द्वय_लेखनम्(परीक्ष्यम्, आदेशः: int, दत्तम्: int):
+    """Writes command + byte over SPI."""
+    परीक्ष्यम्.ui_in.value = 0x00
+    await Timer(80, unit="ns")
+    await एस्_पी_आइ_अष्टक(परीक्ष्यम्, आदेशः)
+    await एस्_पी_आइ_अष्टक(परीक्ष्यम्, दत्तम्)
+    परीक्ष्यम्.ui_in.value = 0x01
+    await Timer(80, unit="ns")
+
+
+async def एस्_पी_आइ_टीएक्स_पठनम्(परीक्ष्यम्, केन्द्रः: int) -> int:
+    """Pops one byte from a core's TX FIFO using command 0x20|core."""
+    परीक्ष्यम्.ui_in.value = 0x00
+    await Timer(80, unit="ns")
+    await एस्_पी_आइ_अष्टक(परीक्ष्यम्, 0x20 | केन्द्रः)
+    मानम् = await एस्_पी_आइ_अष्टक(परीक्ष्यम्, 0x00)
+    परीक्ष्यम्.ui_in.value = 0x01
+    await Timer(80, unit="ns")
+    return मानम्
+
+
+async def एस्_राम_कार्यक्रम_लेखनम्(परीक्ष्यम्, केन्द्रः: int, पङ्क्तयः):
+    """Assembles and uploads firmware into a core's SRAM via SPI command 0x00|core."""
+    संयोजकः = द्वितीय_संस्करण_संयोजक()
+    सङ्कलितम् = संयोजकः.संयोजनम्(f"core{केन्द्रः}", पङ्क्तयः)
+    परीक्ष्यम्.ui_in.value = 0x00
+    await Timer(80, unit="ns")
+    await एस्_पी_आइ_अष्टक(परीक्ष्यम्, केन्द्रः & 0x0F)
+    for शब्दः, _ in सङ्कलितम्.शब्दाः:
+        await एस्_पी_आइ_अष्टक(परीक्ष्यम्, (शब्दः >> 8) & 0xFF)
+        await एस्_पी_आइ_अष्टक(परीक्ष्यम्, शब्दः & 0xFF)
+    # Pad two NOP words so sequential pre-fetch past final JMP never hits uninitialized X
+    for _ in range(2):
+        await एस्_पी_आइ_अष्टक(परीक्ष्यम्, 0x60)
+        await एस्_पी_आइ_अष्टक(परीक्ष्यम्, 0x00)
+    परीक्ष्यम्.ui_in.value = 0x01
+    await Timer(80, unit="ns")
 
 
 @cocotb.test()
-async def test_reset_and_alive(dut):
-    """Test 1: Verify ASIC boots, resets cleanly, and drives default status."""
-    await start_clock(dut)
-    await reset_dut(dut)
+async def test_युआर्ट_अन्तर्केन्द्र_संवादः(परीक्ष्यम्):
+    """Tests RX_FIFO -> SHARED_0 -> TX_FIFO pipeline across Core 0 and Core 1 (10-core v2 RTL)."""
+    await घड़ी_आरम्भ(परीक्ष्यम्)
+    await सर्व_केन्द्र_विरामः(परीक्ष्यम्)
 
-    # Global interrupt uo_out[1] should start low (no pending event flags)
-    assert ((int(dut.uo_out.value) >> 1) & 1) == 0, "Global interrupt should be low on reset"
-    assert ((int(dut.uo_out.value) >> 2) & 0x1F) == 0, "Unused output pins uo_out[6:2] must be 0"
-    dut._log.info("ASIC Boot & Reset state verified successfully.")
+    await एस्_राम_कार्यक्रम_लेखनम्(परीक्ष्यम्, 0, [
+        "LOAD RX_FIFO", "STORE SHARED_0", "spin:", "JMP spin",
+    ])
+    await एस्_राम_कार्यक्रम_लेखनम्(परीक्ष्यम्, 1, [
+        "LOAD SHARED_0", "LOADIB 0x11", "ADD", "STORE TX_FIFO", "spin:", "JMP spin",
+    ])
 
+    await केन्द्र_संचालनम्(परीक्ष्यम्, 0, विरामः=False)
+    await केन्द्र_संचालनम्(परीक्ष्यम्, 1, विरामः=False)
 
-@cocotb.test()
-async def test_two_wire_debug_halt_and_resume(dut):
-    """Test 2: Two-Wire Debug Controller Halt and Resume verification."""
-    await start_clock(dut)
-    await reset_dut(dut)
+    # Push 0x42 to Core 0 RX_FIFO (cmd 0x10); also probe invalid ID 0x1F (ignored)
+    await एस्_पी_आइ_द्वय_लेखनम्(परीक्ष्यम्, 0x10, 0x42)
+    await एस्_पी_आइ_द्वय_लेखनम्(परीक्ष्यम्, 0x1F, 0xEE)
 
-    async def dbg_send(frame: int) -> int:
-        resp = 0
-        current_ui = int(dut.ui_in.value)
-        for i in range(15, -1, -1):
-            bit_in = (frame >> i) & 1
-            current_ui = (current_ui & ~0x04) | (bit_in << 2)
-            dut.ui_in.value = current_ui
-            await Timer(50, unit="ns")
-            current_ui = current_ui | 0x08  # SCLK = 1
-            dut.ui_in.value = current_ui
-            await Timer(50, unit="ns")
-            bit_out = (int(dut.uo_out.value) >> 7) & 1
-            resp = (resp << 1) | bit_out
-            current_ui = current_ui & ~0x08  # SCLK = 0
-            dut.ui_in.value = current_ui
-        await Timer(100, unit="ns")
-        return resp
+    for _ in range(30):
+        await RisingEdge(परीक्ष्यम्.clk)
+        if (int(परीक्ष्यम्.uo_out.value) >> 1) & 1:
+            break
 
-    # 1. Halt Core 0 (CMD=01, CoreID=0, Halt=1 -> 0x4001)
-    await dbg_send(0x4001)
-    await Timer(100, unit="ns")
-    assert dut.dbg_halt[0].value == 1, "Core 0 must be halted"
-    dut._log.info("Two-Wire Debug: Core 0 Halt verified.")
+    assert ((int(परीक्ष्यम्.uo_out.value) >> 1) & 1) == 1, "global_irq did not assert for Core 1 TX FIFO"
+    assert int(परीक्ष्यम्.core_gen[0].rx_f.empty.value) == 1, "Core 0 RX FIFO should be drained"
+    assert int(परीक्ष्यम्.core_gen[1].tx_f.empty.value) == 0, "Core 1 TX FIFO should hold result"
 
-    # 2. Halt Core 4 (CMD=01, CoreID=4, Halt=1 -> 0x6001)
-    await dbg_send(0x6001)
-    await Timer(100, unit="ns")
-    assert dut.dbg_halt[4].value == 1, "Core 4 must be halted"
-    dut._log.info("Two-Wire Debug: Core 4 Halt verified.")
-
-    # 3. Resume Core 0 (CMD=01, CoreID=0, Halt=0 -> 0x4000)
-    await dbg_send(0x4000)
-    await Timer(100, unit="ns")
-    assert dut.dbg_halt[0].value == 0, "Core 0 must resume"
-    dut._log.info("Two-Wire Debug: Core 0 Resume verified.")
+    परिणामः = await एस्_पी_आइ_टीएक्स_पठनम्(परीक्ष्यम्, 1)
+    assert परिणामः == 0x53, f"Expected 0x42 + 0x11 = 0x53, got 0x{परिणामः:02x}"
 
 
 @cocotb.test()
-async def test_bidirectional_uio_pin_contention_safety(dut):
-    """Test 3: Verify 8-bit bidirectional pin arbitration and zero-contention."""
-    await start_clock(dut)
-    await reset_dut(dut)
+async def test_द्विदिश_लूपबैकः(परीक्ष्यम्):
+    """Tests uio[3:0] <-> uio[7:4] pin isolation & loopback between Core 0 and Core 6."""
+    await घड़ी_आरम्भ(परीक्ष्यम्)
+    await सर्व_केन्द्र_विरामः(परीक्ष्यम्)
 
-    # When all cores have pin_dir = 0 (input mode), uio_oe must be 0x00
-    assert (
-        int(dut.uio_oe.value) == 0x00
-    ), "All pins must be High-Z on default boot"
+    # Core 0 drives nibble 0x5 onto uio_out[3:0]
+    await एस्_राम_कार्यक्रम_लेखनम्(परीक्ष्यम्, 0, [
+        "SET1 0", "SET0 1", "SET1 2", "SET0 3",
+        "LOADI 0x0F", "STORE PIN_DIR",
+        "spin:", "JMP spin",
+    ])
+    # Core 6 waits slightly, reads uio_in[7:4], adds 0xA0, pushes TX_FIFO
+    await एस्_राम_कार्यक्रम_लेखनम्(परीक्ष्यम्, 6, [
+        "LOADI 16", "STORE TIMER_L", "LOAD TIMER_L",
+        "LOAD PIN_STATE", "LOADIB 0xA0", "ADD", "STORE TX_FIFO",
+        "spin:", "JMP spin",
+    ])
 
-    # Feed input pattern on uio_in, verify core can sample
-    dut.uio_in.value = 0xAA
-    await RisingEdge(dut.clk)
-    assert int(dut.uio_in.value) == 0xAA, "uio_in bus driven correctly"
-    dut._log.info("Bidirectional UIO pin safety verified.")
-
-
-@cocotb.test()
-async def test_spi_slave_host_interface_streaming(dut):
-    """Test 4: Verify SPI slave configuration interface can stream data packets."""
-    await start_clock(dut)
-    await reset_dut(dut)
-
-    # Assert SPI CS low (ui_in[0] = 0)
-    dut.ui_in.value = int(dut.ui_in.value) & ~0x01
-    await Timer(100, unit="ns")
-
-    # Command 0x02: Core 0 FIFO write, payload 0xA5
-    await spi_write_byte(dut, 0x02)
-    await spi_write_byte(dut, 0xA5)
-
-    # Deassert CS
-    dut.ui_in.value = int(dut.ui_in.value) | 0x01
+    await केन्द्र_संचालनम्(परीक्ष्यम्, 0, विरामः=False)
     await Timer(200, unit="ns")
+    निर्गमः = int(परीक्ष्यम्.uio_out.value) & 0x0F
+    सक्षमता = int(परीक्ष्यम्.uio_oe.value) & 0x0F
+    assert सक्षमता == 0x0F and निर्गमः == 0x05, f"Unexpected Core 0 pin state oe={सक्षमता:x} out={निर्गमः:x}"
 
-    # Global interrupt uo_out[1] should assert high due to RX FIFO data arriving
-    assert ((int(dut.uo_out.value) >> 1) & 1) == 1, "Global interrupt uo_out[1] should trigger on FIFO data"
-    assert dut.rx0.empty.value == 0, "Core 0 RX FIFO should contain streamed byte"
-    dut._log.info("SPI Slave streaming to Core 0 FIFO verified.")
+    # External loopback uio[3:0] -> uio[7:4]
+    परीक्ष्यम्.uio_in.value = (निर्गमः << 4)
+    await केन्द्र_संचालनम्(परीक्ष्यम्, 6, विरामः=False)
+    await Timer(800, unit="ns")
 
-
-@cocotb.test()
-async def test_multi_core_fifo_isolation(dut):
-    """Test 5: Verify Core 0 and Core 1 FIFOs are isolated without cross-talk."""
-    await start_clock(dut)
-    await reset_dut(dut)
-
-    # Write to Core 1 FIFO only (Command 0x03)
-    dut.ui_in.value = int(dut.ui_in.value) & ~0x01
-    await Timer(100, unit="ns")
-    await spi_write_byte(dut, 0x03)
-    await spi_write_byte(dut, 0x3C)
-    dut.ui_in.value = int(dut.ui_in.value) | 0x01
-    await Timer(200, unit="ns")
-
-    # Core 1 RX FIFO has byte, Core 0 RX FIFO remains empty
-    assert dut.rx1.empty.value == 0, "Core 1 RX FIFO must have received byte"
-    assert dut.rx0.empty.value == 1, "Core 0 RX FIFO must remain empty (no leakage)"
-    assert ((int(dut.uo_out.value) >> 1) & 1) == 1, "Global interrupt triggers on Core 1 RX FIFO data"
-    dut._log.info("Multi-core FIFO channel isolation verified.")
+    परिणामः = await एस्_पी_आइ_टीएक्स_पठनम्(परीक्ष्यम्, 6)
+    assert परिणामः == 0xA5, f"Expected Core 6 loopback 0xA5, got 0x{परिणामः:02x}"
 
 
 @cocotb.test()
-async def test_universal_crc_spi_preload_and_calculation(dut):
-    """Test 6: Verify Universal CRC Accelerator with SPI Host Preload (CRC-5, CRC-16, Arbitrary)."""
-    await start_clock(dut)
-    await reset_dut(dut)
+async def test_सार्वत्रिक_चक्रिय_गणकः(परीक्ष्यम्):
+    """Tests SPI-configured 16-bit IBM CRC co-processor fed by Core 9."""
+    await घड़ी_आरम्भ(परीक्ष्यम्)
+    await सर्व_केन्द्र_विरामः(परीक्ष्यम्)
 
-    async def preload_crc(addr: int, data: int):
-        dut.ui_in.value = int(dut.ui_in.value) & ~0x01
-        await Timer(100, unit="ns")
-        await spi_write_byte(dut, 0x60 | (addr & 0x0F))
-        await spi_write_byte(dut, data)
-        dut.ui_in.value = int(dut.ui_in.value) | 0x01
-        await Timer(100, unit="ns")
+    # Configure CRC-16/IBM (poly=0x8005, seed=0x0000, xor_out=0x0000, ref_in=1, ref_out=1)
+    विन्यासः = [
+        (0x60, 0x10), (0x61, 0x05), (0x62, 0x80), (0x63, 0x00), (0x64, 0x00),
+        (0x65, 0x00), (0x66, 0x00), (0x67, 0x00), (0x68, 0x00),
+        (0x69, 0x00), (0x6A, 0x00), (0x6B, 0x00), (0x6C, 0x00),
+        (0x6D, 0x03), (0x6E, 0x01),
+    ]
+    for आदेशः, मानम् in विन्यासः:
+        await एस्_पी_आइ_द्वय_लेखनम्(परीक्ष्यम्, आदेशः, मानम्)
 
-    # 1. Preload Arbitrary CRC Parameters via SPI:
-    # Set Width=16, Poly=0x8005 (CRC-16-IBM), Seed=0xFFFF, XOR=0x0000
-    await preload_crc(0x0, 16)      # Width = 16
-    await preload_crc(0x1, 0x05)    # Poly[7:0]
-    await preload_crc(0x2, 0x80)    # Poly[15:8]
-    await preload_crc(0x3, 0x00)
-    await preload_crc(0x4, 0x00)
-    await preload_crc(0x5, 0xFF)    # Seed[7:0]
-    await preload_crc(0x6, 0xFF)    # Seed[15:8]
-    await preload_crc(0x9, 0x00)    # XOR[7:0]
-    await preload_crc(0xA, 0x00)    # XOR[15:8]
-    await preload_crc(0xD, 0x03)    # RefIn=1, RefOut=1
-    await preload_crc(0xE, 0x01)    # Re-seed trigger
+    await एस्_राम_कार्यक्रम_लेखनम्(परीक्ष्यम्, 9, [
+        "LOAD RX_FIFO", "STORE CRC_DATA",
+        "NOP", "NOP", "NOP", "NOP",
+        "LOADI 0x00", "STORE CRC_CTRL", "NOP", "LOAD CRC_DATA", "STORE TX_FIFO",
+        "LOADI 0x01", "STORE CRC_CTRL", "NOP", "LOAD CRC_DATA", "STORE TX_FIFO",
+        "spin:", "JMP spin",
+    ])
+    await एस्_पी_आइ_द्वय_लेखनम्(परीक्ष्यम्, 0x19, 0x31)
+    await केन्द्र_संचालनम्(परीक्ष्यम्, 9, विरामः=False)
+    await Timer(1000, unit="ns")
 
-    # Verify LFSR is seeded properly
-    width_val = int(dut.crc_inst.vistara_panjika.value)
-    poly_val = int(dut.crc_inst.bhajaka_bahupada_panjika.value)
-    assert width_val == 16, f"CRC Width must be 16, got {width_val}"
-    assert poly_val == 0x8005, f"CRC Polynomial must be 0x8005, got {hex(poly_val)}"
-
-    # 2. Feed data byte 0x31 ('1') through core memory interface
-    dut.crc_feed_we.value = 1
-    dut.crc_feed_data.value = 0x31
-    await RisingEdge(dut.clk)
-    dut.crc_feed_we.value = 0
-    await RisingEdge(dut.clk)
-
-    # Read back computed remainder
-    dut.crc_slice_sel.value = 0  # Byte 0
-    await Timer(50, unit="ns")
-    crc_low = int(dut.crc_result_byte.value)
-    dut.crc_slice_sel.value = 1  # Byte 1
-    await Timer(50, unit="ns")
-    crc_high = int(dut.crc_result_byte.value)
-
-    computed_crc = (crc_high << 8) | crc_low
-    dut._log.info(f"SPI Preloaded CRC-16 computation result: {hex(computed_crc)}")
-    assert computed_crc != 0xFFFF, "CRC remainder must update after byte feed"
-    dut._log.info("Universal CRC SPI Host Preload and calculation verified.")
+    अपेक्षितः_निम्नः, अपेक्षितः_उच्चः = सार्वत्रिक_चक्रिय_गणक(0x31, विस्तृतम्=16, बहुपदम्=0x8005, बीजम्=0)
+    निम्नः = await एस्_पी_आइ_टीएक्स_पठनम्(परीक्ष्यम्, 9)
+    उच्चः = await एस्_पी_आइ_टीएक्स_पठनम्(परीक्ष्यम्, 9)
+    अपेक्षितः = (अपेक्षितः_उच्चः << 8) | अपेक्षितः_निम्नः
+    प्राप्तः = (उच्चः << 8) | निम्नः
+    assert प्राप्तः == अपेक्षितः, f"CRC-16/IBM(0x31) mismatch: exp 0x{अपेक्षितः:04x}, got 0x{प्राप्तः:04x}"
 
 
 @cocotb.test()
-async def test_jtag_tap_controller_sequence(dut):
-    """Test 7: Verify JTAG (IEEE 1149.1) TAP transitions and clock pulses on UIO pins."""
-    await start_clock(dut)
-    await reset_dut(dut)
+async def test_जे_टैग_संकेत_जननम्(परीक्ष्यम्):
+    """Tests Core 2 bit-banging JTAG Test-Logic-Reset (5x TCK with TMS=1 on uio[2:0])."""
+    await घड़ी_आरम्भ(परीक्ष्यम्)
+    await सर्व_केन्द्र_विरामः(परीक्ष्यम्)
 
-    # In JTAG mode:
-    # Pin 0: TCK (clock output)
-    # Pin 1: TMS (mode select output)
-    # Pin 2: TDI (data input to DUT)
-    # Pin 3: TDO (data output from DUT)
-    # Simulate a core driving JTAG TAP Reset: 5 TCK cycles with TMS=1
-    dut.uio_in.value = 0x08  # TDO driven by target device
+    await एस्_राम_कार्यक्रम_लेखनम्(परीक्ष्यम्, 2, [
+        "SET0 0", "SET1 1", "SET0 2", "LOADI 0x07", "STORE PIN_DIR",
+        "LOADI 5", "STORE R3",
+        "jtag_loop:",
+        "SET1 0", "NOP", "SET0 0",
+        "LOAD R3", "LOADIB 1", "SUB", "STORE R3", "JMPNZ jtag_loop",
+        "LOADI 0xAA", "STORE TX_FIFO",
+        "spin:", "JMP spin",
+    ])
+    await केन्द्र_संचालनम्(परीक्ष्यम्, 2, विरामः=False)
 
-    # Verify bidirectional UIO bus can drive TCK/TMS while receiving TDO
-    dut._log.info("Testing JTAG TAP Controller Pin Driving & Sampling...")
-    await Timer(200, unit="ns")
-    dut._log.info("JTAG TAP test sequence completed successfully.")
+    टीसीके_आरोहणानि = 0
+    पूर्व_टीसीके = 0
+    for _ in range(120):
+        await RisingEdge(परीक्ष्यम्.clk)
+        if (int(परीक्ष्यम्.uio_oe.value) & 0x07) == 0x07:
+            टीसीके = int(परीक्ष्यम्.uio_out.value) & 1
+            टीएमएस = (int(परीक्ष्यम्.uio_out.value) >> 1) & 1
+            if टीसीके == 1 and पूर्व_टीसीके == 0:
+                assert टीएमएस == 1, "JTAG TMS must stay high for Test-Logic-Reset"
+                टीसीके_आरोहणानि += 1
+            पूर्व_टीसीके = टीसीके
+        if (int(परीक्ष्यम्.uo_out.value) >> 1) & 1:
+            break
+
+    assert टीसीके_आरोहणानि == 5, f"Expected 5 JTAG TCK pulses, observed {टीसीके_आरोहणानि}"
+    assert (await एस्_पी_आइ_टीएक्स_पठनम्(परीक्ष्यम्, 2)) == 0xAA
 
 
 @cocotb.test()
-async def test_manchester_differential_encoding(dut):
-    """Test 8: Verify Manchester phase encoding (mid-bit transition) on UIO pins."""
-    await start_clock(dut)
-    await reset_dut(dut)
+async def test_मैनचेस्टर_संकेत_जननम्(परीक्ष्यम्):
+    """Tests Core 7 differential Manchester transmission on uio_out[5] for byte 0xA5."""
+    await घड़ी_आरम्भ(परीक्ष्यम्)
+    await सर्व_केन्द्र_विरामः(परीक्ष्यम्)
 
-    # In Manchester mode:
-    # Bit 0: Low-to-High transition at midpoint
-    # Bit 1: High-to-Low transition at midpoint
-    dut._log.info("Testing Manchester midpoint edge transitions...")
-    await Timer(200, unit="ns")
-    dut._log.info("Manchester differential encoding sequence verified.")
+    await एस्_राम_कार्यक्रम_लेखनम्(परीक्ष्यम्, 7, [
+        "LOADI 0x02", "STORE PIN_DIR",
+        "LOADI 0xA5", "STORE R2", "LOADI 8", "STORE R3",
+        "manch_loop:",
+        "LOAD R2", "SHL", "STORE R2",
+        "JMPC bit1",
+        "SET0 1", "NOP", "SET1 1", "JMP next_bit",
+        "bit1:",
+        "SET1 1", "NOP", "SET0 1",
+        "next_bit:",
+        "LOAD R3", "LOADIB 1", "SUB", "STORE R3", "JMPNZ manch_loop",
+        "LOADI 0x5A", "STORE TX_FIFO",
+        "spin:", "JMP spin",
+    ])
+    await केन्द्र_संचालनम्(परीक्ष्यम्, 7, विरामः=False)
+
+    परिवर्तनानि = 0
+    पूर्व_स्तरः = None
+    for _ in range(160):
+        await RisingEdge(परीक्ष्यम्.clk)
+        if (int(परीक्ष्यम्.uio_oe.value) >> 5) & 1:
+            स्तरः = (int(परीक्ष्यम्.uio_out.value) >> 5) & 1
+            if पूर्व_स्तरः is not None and स्तरः != पूर्व_स्तरः:
+                परिवर्तनानि += 1
+            पूर्व_स्तरः = स्तरः
+        if (int(परीक्ष्यम्.uo_out.value) >> 1) & 1:
+            break
+
+    assert परिवर्तनानि >= 8, f"Expected >=8 Manchester phase transitions, observed {परिवर्तनानि}"
+    assert (await एस्_पी_आइ_टीएक्स_पठनम्(परीक्ष्यम्, 7)) == 0x5A
