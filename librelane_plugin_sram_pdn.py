@@ -42,4 +42,7 @@ class ExtendPowerStripes(OdbpyStep):
         ]
         if self.config["EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER"]:
             cmd += ["--sram-array-every-other"]
+        vwidth = self.config.get("FP_PDN_VWIDTH")
+        if vwidth is not None:
+            cmd += ["--min-port-width", str(vwidth)]
         return cmd

@@ -48,6 +48,10 @@ def is_sram(master):
 @click.option("--stack-pitch", default=10.0, type=float, help="Spacing (um) of the via stacks along an SRAM power column")
 @click.option("--pin-face-margin", default=3.0, type=float, help="No rail via stack within this distance (um) of a macro edge that carries pins: "
               "the stack's landing patches would sit on the pins' escape route (an unfixable short)")
+@click.option("--min-port-width", default=0.0, type=float,
+              help="Minimum stripe width (um) for a port rect to be written in the LEF; "
+                   "narrower stripes keep their metal but get no pin box, so the Tiny Tapeout "
+                   "precheck will not reject them.  Set to FP_PDN_VWIDTH (e.g. 2.1) to enforce it")
 @click.option("--sram-all-columns/--sram-grid-columns", default=False,
               help="Put a stripe on every legal supply column of an IHP SRAM, not only the ones the "
                    "tile grid and the per-region minimum ask for.  The macro's internal mesh then "
@@ -58,7 +62,7 @@ def is_sram(master):
                    "grid's own pairs stay: about half the array stripes of --sram-all-columns.  The macro's "
                    "standard-cell band keeps only what the grid and the two-pair minimum give it")
 @click_odb
-def extend(reader, layer, sram_layer, clearance_um, stack_pitch, pin_face_margin, sram_all_columns, sram_array_every_other):
+def extend(reader, layer, sram_layer, clearance_um, stack_pitch, pin_face_margin, min_port_width, sram_all_columns, sram_array_every_other):
     if sram_all_columns and sram_array_every_other:
         raise click.ClickException("--sram-all-columns already covers every column; drop --sram-array-every-other")
     block = reader.block
@@ -67,6 +71,7 @@ def extend(reader, layer, sram_layer, clearance_um, stack_pitch, pin_face_margin
     core = block.getCoreArea()
     ylo, yhi = core.yMin(), core.yMax()
     dbu = block.getDefUnits()
+    min_port_w = int(min_port_width * dbu) if min_port_width > 0 else 0
     sram_layer = sram_layer or layer
     same_layer = sram_layer == layer
 
@@ -330,8 +335,13 @@ def extend(reader, layer, sram_layer, clearance_um, stack_pitch, pin_face_margin
                 for p in pgroups.pop(k, []):
                     odb.dbBox_destroy(p)
                     pins_dropped += 1
-                odb.dbBox_create(bpin, m, keep.xMin(), keep.yMin(), keep.xMax(), keep.yMax())
-                pins_dropped -= 1
+                w = keep.xMax() - keep.xMin()
+                if min_port_w > 0 and w < min_port_w:
+                    print(f"[WARNING] {net_name}: stripe at x={cx/dbu:.2f} um is {w/dbu:.3f} um wide "
+                          f"(< {min_port_width:.3f} um); skipping its pin box to avoid a precheck rejection")
+                else:
+                    odb.dbBox_create(bpin, m, keep.xMin(), keep.yMin(), keep.xMax(), keep.yMax())
+                    pins_dropped -= 1
         for k, ps in pgroups.items():           # pin boxes with no stripe under them
             for p in ps:
                 odb.dbBox_destroy(p)
