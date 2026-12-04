@@ -1,0 +1,24 @@
+[tasks]
+bmc
+prove
+
+[options]
+bmc: mode bmc
+prove: mode prove
+depth 24
+multiclock on
+
+[engines]
+bmc: smtbmc
+prove: smtbmc
+
+[script]
+read -formal -sv cpu_core.v
+read -formal -sv decoder.v
+read -formal -sv formal_cpu_core.sv
+prep -top \औपचारिक_संसाधक_सत्यापनम्
+
+[files]
+../src/cpu_core.v
+../src/decoder.v
+formal_cpu_core.sv

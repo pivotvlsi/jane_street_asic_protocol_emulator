@@ -1,0 +1,22 @@
+[tasks]
+bmc
+prove
+
+[options]
+bmc: mode bmc
+prove: mode prove
+depth 20
+multiclock on
+
+[engines]
+bmc: smtbmc
+prove: smtbmc
+
+[script]
+read -formal -sv timer.v
+read -formal -sv formal_timer.sv
+prep -top \औपचारिक_समयमापक_सत्यापनम्
+
+[files]
+../src/timer.v
+formal_timer.sv

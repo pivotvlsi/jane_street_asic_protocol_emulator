@@ -1,0 +1,22 @@
+[tasks]
+bmc
+prove
+
+[options]
+bmc: mode bmc
+prove: mode prove
+depth 20
+multiclock on
+
+[engines]
+bmc: smtbmc
+prove: smtbmc
+
+[script]
+read -formal -sv fifo.v
+read -formal -sv formal_fifo.sv
+prep -top \औपचारिक_नलिका_सत्यापनम्
+
+[files]
+../src/fifo.v
+formal_fifo.sv

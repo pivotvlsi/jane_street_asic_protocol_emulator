@@ -7,6 +7,10 @@ Includes:
   - Standalone full-chip Icarus Verilog runner for:
       1. verif/tb_10core_simultaneous.v (All 10 CPUs simultaneous multi-protocol)
       2. verif/tb_upper_cores_edge_cases.v (Core 6-9 + uio[7:4] edge cases)
+      3. verif/tb_onewire_ps2_midi_simultaneous.v (1-Wire + PS/2 + MIDI)
+      4. verif/tb_ws2812_servo_ir_simultaneous.v (WS2812 + Servo PWM + NEC IR)
+      5. verif/tb_lin_hdlc_dshot_simultaneous.v (LIN Bus + HDLC + DShot300)
+      6. verif/tb_usb_ls_crc_simultaneous.v (USB Low-Speed NRZI + CRC-16)
 """
 
 from dataclasses import dataclass
@@ -391,6 +395,14 @@ def मुख्य_कार्यम्() -> None:
          "verif/tb_can_swd_jtag_simultaneous.v", "CAN_SWD_JTAG_SIMULTANEOUS_PASS", None),
         ("SPI Modes 1/2/3 + I2C Slave Simultaneous Cross-Domain",
          "verif/tb_spi_modes_i2c_slave_simultaneous.v", "SPI_MODES_I2C_SLAVE_SIMULTANEOUS_PASS", None),
+        ("1-Wire + PS/2 + MIDI Simultaneous Multi-Protocol",
+         "verif/tb_onewire_ps2_midi_simultaneous.v", "PASS", None),
+        ("WS2812 + Servo PWM + NEC IR Simultaneous Multi-Protocol",
+         "verif/tb_ws2812_servo_ir_simultaneous.v", "PASS", None),
+        ("LIN Bus + HDLC + DShot300 Simultaneous Multi-Protocol",
+         "verif/tb_lin_hdlc_dshot_simultaneous.v", "PASS", None),
+        ("USB Low-Speed NRZI + CRC-16 Simultaneous Multi-Protocol",
+         "verif/tb_usb_ls_crc_simultaneous.v", "PASS", None),
         ("Formal SVA Bounded Assertions (FIFO DEPTH=8 + Pin Non-Contention)",
          "formal/tb_formal_assertions.v", "सर्व-औपचारिक-प्रमाणानि सिद्धानि!", औपचारिक_स्रोत),
     ]
