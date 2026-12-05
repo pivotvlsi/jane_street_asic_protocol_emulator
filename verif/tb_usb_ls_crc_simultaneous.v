@@ -278,7 +278,7 @@ module \यूएसबी_सीआरसी_समकालिक_परीक
         // addr 4: LOAD SHARED_0 (CRC state)
         \एसपीआई_भरण (4'd5, 8'd4, 16'hB900);
         // addr 5: SHR (shift right, LSB to carry)
-        \एسपीआई_भरण (4'd5, 8'd5, 16'h4000);
+        \एसपीआई_भरण (4'd5, 8'd5, 16'h4000);
         // addr 6: STORE SHARED_0 (save shifted)
         \एसपीआई_भरण (4'd5, 8'd6, 16'hC900);
         // addr 7: JMPC xor_poly (addr 9)
