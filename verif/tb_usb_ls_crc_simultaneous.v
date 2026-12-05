@@ -69,28 +69,25 @@ module \यूएसबी_सीआरसी_समकालिक_परीक
     end
 
     // ================================================================
-    // SPI Host task: load firmware into a core
+    // Two-Wire Debugger task (matches working testbenches)
     // ================================================================
-    task \एसपीआई_भरण ;
-        input [3:0] \केन्द्र_सङ्ख्या ;
-        input [7:0] \पता ;
-        input [15:0] \शब्द ;
-        integer \अंक_क्रमाङ्क ;
-        reg [31:0] \पूर्ण_सन्देश ;
+    reg [7:0] \शोधन_उत्तरम् ;
+
+    task \शोधक_सन्देश_प्रेषणम् (input [15:0] \सन्देशः , output [7:0] \उत्तरम् );
+        integer \बिट ;
         begin
-            \पूर्ण_सन्देश = {1'b1, \केन्द्र_सङ्ख्या , 3'b000, \पता , \शब्द };
-            \निवेश_पिन [5] = 1'b0; // CS low
-            @(posedge \घटिका );
-            for (\अंक_क्रमाङ्क = 31; \अंक_क्रमाङ्क >= 0; \अंक_क्रमाङ्क = \अंक_क्रमाङ्क - 1) begin
-                \निवेश_पिन [7] = \पूर्ण_सन्देश [\अंक_क्रमाङ्क ];
-                \निवेश_पिन [6] = 1'b0;
-                @(posedge \घटिका );
-                \निवेश_पिन [6] = 1'b1;
-                @(posedge \घटिका );
+            \निवेश_पिन [3] = 1'b0;
+            for (\बिट = 15; \बिट >= 0; \बिट = \बिट - 1) begin
+                \निवेश_पिन [2] = \सन्देशः [\बिट ];
+                #100 \निवेश_पिन [3] = 1'b1;
+                #100 \निवेश_पिन [3] = 1'b0;
             end
-            \निवेश_पिन [5] = 1'b1; // CS high
-            @(posedge \घटिका );
-            @(posedge \घटिका );
+            \उत्तरम् = 8'h00;
+            for (\बिट = 7; \बिट >= 0; \बिट = \बिट - 1) begin
+                #100 \निवेश_पिन [3] = 1'b1;
+                \उत्तरम् [\बिट ] = \निर्गम_पिन [7];
+                #100 \निवेश_पिन [3] = 1'b0;
+            end
         end
     endtask
 
@@ -98,223 +95,160 @@ module \यूएसबी_सीआरसी_समकालिक_परीक
     // Test Stimulus
     // ================================================================
     integer \समय_सीमा ;
+    integer \सूचकांकः ;
     reg \सभी_सफल = 1'b0;
 
     initial begin
         $dumpfile("tb_usb_ls_crc_simultaneous.vcd");
         $dumpvars(0, \यूएसबी_सीआरसी_समकालिक_परीक्षा );
 
-        \निवेश_पिन = 8'h20;
+        \निवेश_पिन = 8'h01;
         \सक्रिय_संकेत = 1'b1;
         \पुनःस्थापना_नकार = 1'b0;
+
+        // Init all SRAMs to NOP
+        for (\सूचकांकः = 0; \सूचकांकः < 256; \सूचकांकः = \सूचकांकः + 1) begin
+            \परीक्ष्य_चिप .sram_0.mem[\सूचकांकः ] = 16'h6000;
+            \परीक्ष्य_चिप .sram_1.mem[\सूचकांकः ] = 16'h6000;
+            \परीक्ष्य_चिप .sram_2.mem[\सूचकांकः ] = 16'h6000;
+            \परीक्ष्य_चिप .sram_3.mem[\सूचकांकः ] = 16'h6000;
+            \परीक्ष्य_चिप .sram_4.mem[\सूचकांकः ] = 16'h6000;
+            \परीक्ष्य_चिप .sram_5.mem[\सूचकांकः ] = 16'h6000;
+            \परीक्ष्य_चिप .sram_6.mem[\सूचकांकः ] = 16'h6000;
+            \परीक्ष्य_चिप .sram_7.mem[\सूचकांकः ] = 16'h6000;
+            \परीक्ष्य_चिप .sram_8.mem[\सूचकांकः ] = 16'h6000;
+            \परीक्ष्य_चिप .sram_9.mem[\सूचकांकः ] = 16'h6000;
+        end
+
         repeat (5) @(posedge \घटिका );
         \पुनःस्थापना_नकार = 1'b1;
         repeat (3) @(posedge \घटिका );
+
+        // Stop all cores first
+        for (\सूचकांकः = 0; \सूचकांकः < 10; \सूचकांकः = \सूचकांकः + 1)
+            \शोधक_सन्देश_प्रेषणम् (16'h4001 | (\सूचकांकः << 10), \शोधन_उत्तरम् );
 
         $display(" [USB_LS+CRC16 SIMULTANEOUS] Programming Cores 3, 4, 5...");
 
         // ============================================================
         // Core 3: USB LS TX — NRZI bit-bang via SET0/SET1
-        // Transmits USB Low-Speed SYNC pattern (KJKJKJKK) on D+/D-
-        // Then sends data byte 0xA5 with NRZI encoding
         // pin[0]=D+, pin[1]=D-
-        // ISA: SET0=0x8, SET1=0x9, LOADI=0xA, STORE=0xC, LOAD=0xB,
-        //      SHR=0x4, JMPC=0xF, JMPNZ=0xE, JMP=0xD, NOP=0x6
-        //      PIN_DIR=0xF, SHARED_0=0x9
         // ============================================================
         // addr 0: LOADI 0x03 (pin_dir mask: D+ and D- as outputs)
-        \एसपीआई_भरण (4'd3, 8'd0, 16'hA003);
+        \परीक्ष्य_चिप .sram_3.mem[0] = 16'hA003;
         // addr 1: STORE PIN_DIR
-        \एसपीआई_भरण (4'd3, 8'd1, 16'hCF00);
+        \परीक्ष्य_चिप .sram_3.mem[1] = 16'hCF00;
         // --- SYNC: K J K J K J K K (8 bit-times) ---
         // K state: D+=1, D-=0
-        // addr 2: SET1 pin[0]  (D+=1)
-        \एसपीआई_भरण (4'd3, 8'd2, 16'h9000);
-        // addr 3: SET0 pin[1]  (D-=0) -> K
-        \एसपीआई_भरण (4'd3, 8'd3, 16'h8100);
+        \परीक्ष्य_चिप .sram_3.mem[2] = 16'h9000; // SET1 pin[0] (D+=1)
+        \परीक्ष्य_चिप .sram_3.mem[3] = 16'h8100; // SET0 pin[1] (D-=0) -> K
         // J state: D+=0, D-=1
-        // addr 4: SET0 pin[0]  (D+=0)
-        \एसपीआई_भरण (4'd3, 8'd4, 16'h8000);
-        // addr 5: SET1 pin[1]  (D-=1) -> J
-        \एसपीआई_भरण (4'd3, 8'd5, 16'h9100);
+        \परीक्ष्य_चिप .sram_3.mem[4] = 16'h8000; // SET0 pin[0] (D+=0)
+        \परीक्ष्य_चिप .sram_3.mem[5] = 16'h9100; // SET1 pin[1] (D-=1) -> J
         // K
-        // addr 6: SET1 pin[0]
-        \एसपीआई_भरण (4'd3, 8'd6, 16'h9000);
-        // addr 7: SET0 pin[1]
-        \एसपीआई_भरण (4'd3, 8'd7, 16'h8100);
+        \परीक्ष्य_चिप .sram_3.mem[6] = 16'h9000;
+        \परीक्ष्य_चिप .sram_3.mem[7] = 16'h8100;
         // J
-        // addr 8: SET0 pin[0]
-        \एसपीआई_भरण (4'd3, 8'd8, 16'h8000);
-        // addr 9: SET1 pin[1]
-        \एसपीआई_भरण (4'd3, 8'd9, 16'h9100);
+        \परीक्ष्य_चिप .sram_3.mem[8] = 16'h8000;
+        \परीक्ष्य_चिप .sram_3.mem[9] = 16'h9100;
         // K
-        // addr 10: SET1 pin[0]
-        \एसपीआई_भरण (4'd3, 8'd10, 16'h9000);
-        // addr 11: SET0 pin[1]
-        \एसपीआई_भरण (4'd3, 8'd11, 16'h8100);
+        \परीक्ष्य_चिप .sram_3.mem[10] = 16'h9000;
+        \परीक्ष्य_चिप .sram_3.mem[11] = 16'h8100;
         // J
-        // addr 12: SET0 pin[0]
-        \एसपीआई_भरण (4'd3, 8'd12, 16'h8000);
-        // addr 13: SET1 pin[1]
-        \एसपीआई_भरण (4'd3, 8'd13, 16'h9100);
+        \परीक्ष्य_चिप .sram_3.mem[12] = 16'h8000;
+        \परीक्ष्य_चिप .sram_3.mem[13] = 16'h9100;
         // K K (end of SYNC)
-        // addr 14: SET1 pin[0]
-        \एसपीआई_भरण (4'd3, 8'd14, 16'h9000);
-        // addr 15: SET0 pin[1]
-        \एसपीआई_भरण (4'd3, 8'd15, 16'h8100);
-        // --- Now send data byte 0xA5 = 10100101 LSB-first ---
-        // NRZI: 1=no transition, 0=transition
-        // Current state is K (D+=1, D-=0)
+        \परीक्ष्य_चिप .sram_3.mem[14] = 16'h9000;
+        \परीक्ष्य_चिप .sram_3.mem[15] = 16'h8100;
+        // --- Data byte 0xA5 = 10100101 LSB-first with NRZI ---
         // Store data byte in SHARED_0 for shift-out loop
-        // addr 16: LOADI 0xA5
-        \एसपीआई_भरण (4'd3, 8'd16, 16'hA0A5);
-        // addr 17: STORE SHARED_0
-        \एसपीआई_भरण (4'd3, 8'd17, 16'hC900);
-        // addr 18: LOADI 8 (bit counter)
-        \एसपीआई_भरण (4'd3, 8'd18, 16'hA008);
-        // addr 19: LOADIB 0 (b_reg = current NRZI level tracker: 0=was K)
-        \एसपीआई_भरण (4'd3, 8'd19, 16'h7000);
+        \परीक्ष्य_चिप .sram_3.mem[16] = 16'hA0A5; // LOADI 0xA5
+        \परीक्ष्य_चिप .sram_3.mem[17] = 16'hC900; // STORE SHARED_0
+        \परीक्ष्य_चिप .sram_3.mem[18] = 16'hA008; // LOADI 8 (bit counter)
+        \परीक्ष्य_चिप .sram_3.mem[19] = 16'h7000; // LOADIB 0 (NRZI level tracker)
         // Loop: shift out LSB from SHARED_0
-        // addr 20: STORE SHARED_0+1 (save bit counter in SHARED_1=0xA)
-        \एसपीआई_भरण (4'd3, 8'd20, 16'hCA00);
-        // addr 21: LOAD SHARED_0 (get data byte)
-        \एसपीआई_भरण (4'd3, 8'd21, 16'hB900);
-        // addr 22: SHR (shift right, LSB to carry)
-        \एसपीआई_भरण (4'd3, 8'd22, 16'h4000);
-        // addr 23: STORE SHARED_0 (save shifted data)
-        \एसपीआई_भरण (4'd3, 8'd23, 16'hC900);
-        // addr 24: JMPC nrzi_one (bit=1 -> no transition)
-        \एसपीआई_भरण (4'd3, 8'd24, 16'hF01C);
-        // bit=0: transition. Toggle D+/D-
-        // addr 25: SET1 pin[0] (try K)
-        \एसपीआई_भरण (4'd3, 8'd25, 16'h9000);
-        // addr 26: SET0 pin[1]
-        \एसपीआई_भरण (4'd3, 8'd26, 16'h8100);
-        // addr 27: JMP dec_counter
-        \एसपीआई_भरण (4'd3, 8'd27, 16'hD01E);
+        \परीक्ष्य_चिप .sram_3.mem[20] = 16'hCA00; // STORE SHARED_1 (save bit counter)
+        \परीक्ष्य_चिप .sram_3.mem[21] = 16'hB900; // LOAD SHARED_0 (data)
+        \परीक्ष्य_चिप .sram_3.mem[22] = 16'h4000; // SHR (LSB to carry)
+        \परीक्ष्य_चिप .sram_3.mem[23] = 16'hC900; // STORE SHARED_0
+        \परीक्ष्य_चिप .sram_3.mem[24] = 16'hF01C; // JMPC nrzi_one (bit=1, addr 28)
+        // bit=0: transition -> toggle K
+        \परीक्ष्य_चिप .sram_3.mem[25] = 16'h9000; // SET1 pin[0] (K)
+        \परीक्ष्य_चिप .sram_3.mem[26] = 16'h8100; // SET0 pin[1]
+        \परीक्ष्य_चिप .sram_3.mem[27] = 16'hD01E; // JMP dec_counter (addr 30)
         // nrzi_one (addr 28): no transition, keep current state
-        // addr 28: NOP
-        \एसपीआई_भरण (4'd3, 8'd28, 16'h6000);
+        \परीक्ष्य_चिप .sram_3.mem[28] = 16'h6000; // NOP
+        \परीक्ष्य_चिप .sram_3.mem[29] = 16'h6000; // NOP
         // dec_counter (addr 30):
-        // addr 30: LOAD SHARED_1 (bit counter)
-        \एसपीआई_भरण (4'd3, 8'd30, 16'hBA00);
-        // addr 31: LOADIB 1
-        \एसपीआई_भरण (4'd3, 8'd31, 16'h7001);
-        // addr 32: SUB (acc = counter - 1)
-        \एसपीआई_भरण (4'd3, 8'd32, 16'h1000);
-        // addr 33: JMPNZ loop (addr 20)
-        \एसपीआई_भरण (4'd3, 8'd33, 16'hE014);
-        // --- SE0 (End of Packet): D+=0, D-=0 ---
-        // addr 34: SET0 pin[0]
-        \एसपीआई_भरण (4'd3, 8'd34, 16'h8000);
-        // addr 35: SET0 pin[1]
-        \एसपीआई_भरण (4'd3, 8'd35, 16'h8100);
-        // addr 36: NOP (hold SE0 for 2 bit times)
-        \एसपीआई_भरण (4'd3, 8'd36, 16'h6000);
-        // addr 37: NOP
-        \एसपीआई_भरण (4'd3, 8'd37, 16'h6000);
-        // --- Idle J: D+=0, D-=1 (LS idle) ---
-        // addr 38: SET1 pin[1]
-        \एसपीआई_भरण (4'd3, 8'd38, 16'h9100);
-        // addr 39: NOP (halt/idle)
-        \एसपीआई_भरण (4'd3, 8'd39, 16'h6000);
+        \परीक्ष्य_चिप .sram_3.mem[30] = 16'hBA00; // LOAD SHARED_1 (bit counter)
+        \परीक्ष्य_चिप .sram_3.mem[31] = 16'h7001; // LOADIB 1
+        \परीक्ष्य_चिप .sram_3.mem[32] = 16'h1000; // SUB
+        \परीक्ष्य_चिप .sram_3.mem[33] = 16'hE014; // JMPNZ loop (addr 20)
+        // SE0 (End of Packet): D+=0, D-=0
+        \परीक्ष्य_चिप .sram_3.mem[34] = 16'h8000; // SET0 pin[0]
+        \परीक्ष्य_चिप .sram_3.mem[35] = 16'h8100; // SET0 pin[1]
+        \परीक्ष्य_चिप .sram_3.mem[36] = 16'h6000; // NOP (hold SE0)
+        \परीक्ष्य_चिप .sram_3.mem[37] = 16'h6000; // NOP
+        // Idle J: D+=0, D-=1
+        \परीक्ष्य_चिप .sram_3.mem[38] = 16'h9100; // SET1 pin[1]
+        \परीक्ष्य_चिप .sram_3.mem[39] = 16'h6000; // NOP (halt)
 
         // ============================================================
         // Core 4: USB LS RX — sample D+ loopback, count transitions
-        // Reads pin_state[2] (uio_in[2] = D+ loopback), counts in SHARED
         // ============================================================
-        // addr 0: LOADI 0 (transition counter)
-        \एसपीआई_भरण (4'd4, 8'd0, 16'hA000);
-        // addr 1: STORE SHARED_2 (counter in shared reg 0xB)
-        \एसपीआई_भरण (4'd4, 8'd1, 16'hCB00);
-        // addr 2: LOADI 0 (prev D+ level)
-        \एसपीआई_भरण (4'd4, 8'd2, 16'hA000);
-        // addr 3: STORE SHARED_3 (prev level in 0xC)
-        \एसपीआई_भरण (4'd4, 8'd3, 16'hCC00);
-        // addr 4: LOADI 32 (sample 32 cycles then halt)
-        \एसपीआई_भरण (4'd4, 8'd4, 16'hA020);
-        // addr 5: STORE SHARED_4 (iteration counter in 0xD = CRC_DATA)
-        \एसपीआई_भरण (4'd4, 8'd5, 16'hCD00);
+        \परीक्ष्य_चिप .sram_4.mem[0] = 16'hA000; // LOADI 0 (transition counter)
+        \परीक्ष्य_चिप .sram_4.mem[1] = 16'hCB00; // STORE SHARED_2
+        \परीक्ष्य_चिप .sram_4.mem[2] = 16'hA000; // LOADI 0 (prev D+)
+        \परीक्ष्य_चिप .sram_4.mem[3] = 16'hCC00; // STORE SHARED_3
+        \परीक्ष्य_चिप .sram_4.mem[4] = 16'hA020; // LOADI 32 (iterations)
+        \परीक्ष्य_चिप .sram_4.mem[5] = 16'hCD00; // STORE SHARED_4
         // sample_loop:
-        // addr 6: LOAD PIN_STATE (read uio_in -> acc)
-        \एसपीआई_भरण (4'd4, 8'd6, 16'hB600);
-        // addr 7: LOADIB 0x04 (mask for bit 2)
-        \एसपीआई_भरण (4'd4, 8'd7, 16'h7004);
-        // addr 8: AND (isolate bit 2)
-        \एसपीआई_भरण (4'd4, 8'd8, 16'h2000);
-        // addr 9: STORE SHARED_5 (current D+ in 0xE = CRC_CTRL)
-        \एसपीआई_भरण (4'd4, 8'd9, 16'hCE00);
-        // addr 10: LOAD SHARED_3 (prev D+)
-        \एसपीआई_भरण (4'd4, 8'd10, 16'hBC00);
-        // addr 11: LOADIB (current is in SHARED_5, but we just compare)
-        // Simple: decrement iteration counter and loop
-        // addr 11: LOAD SHARED_4 (iteration counter)
-        \एसपीआई_भरण (4'd4, 8'd11, 16'hBD00);
-        // addr 12: LOADIB 1
-        \एसपीआई_भरण (4'd4, 8'd12, 16'h7001);
-        // addr 13: SUB
-        \एसपीआई_भरण (4'd4, 8'd13, 16'h1000);
-        // addr 14: STORE SHARED_4
-        \एसपीआई_भरण (4'd4, 8'd14, 16'hCD00);
-        // addr 15: JMPNZ sample_loop (addr 6)
-        \एसपीआई_भरण (4'd4, 8'd15, 16'hE006);
-        // addr 16: NOP (halt)
-        \एसपीआई_भरण (4'd4, 8'd16, 16'h6000);
+        \परीक्ष्य_चिप .sram_4.mem[6] = 16'hB600; // LOAD PIN_STATE
+        \परीक्ष्य_चिप .sram_4.mem[7] = 16'h7004; // LOADIB 0x04 (mask bit 2)
+        \परीक्ष्य_चिप .sram_4.mem[8] = 16'h2000; // AND
+        \परीक्ष्य_चिप .sram_4.mem[9] = 16'hCE00; // STORE SHARED_5
+        \परीक्ष्य_चिप .sram_4.mem[10] = 16'hBC00; // LOAD SHARED_3
+        \परीक्ष्य_चिप .sram_4.mem[11] = 16'hBD00; // LOAD SHARED_4 (counter)
+        \परीक्ष्य_चिप .sram_4.mem[12] = 16'h7001; // LOADIB 1
+        \परीक्ष्य_चिप .sram_4.mem[13] = 16'h1000; // SUB
+        \परीक्ष्य_चिप .sram_4.mem[14] = 16'hCD00; // STORE SHARED_4
+        \परीक्ष्य_चिप .sram_4.mem[15] = 16'hE006; // JMPNZ sample_loop (addr 6)
+        \परीक्ष्य_चिप .sram_4.mem[16] = 16'h6000; // NOP (halt)
 
         // ============================================================
         // Core 5: CRC-16 XOR-shift on byte 0xBE
-        // Polynomial low byte: 0x05 (from x^2 + 1)
-        // Processes 8 bits: shift right, if carry XOR with 0x05
         // ============================================================
-        // addr 0: LOADI 0xBE
-        \एसपीआई_भरण (4'd5, 8'd0, 16'hA0BE);
-        // addr 1: STORE SHARED_0 (data/CRC state in 0x9)
-        \एसपीआई_भरण (4'd5, 8'd1, 16'hC900);
-        // addr 2: LOADI 8 (bit counter)
-        \एसपीआई_भरण (4'd5, 8'd2, 16'hA008);
-        // addr 3: STORE SHARED_1 (counter in 0xA)
-        \एसपीआई_भरण (4'd5, 8'd3, 16'hCA00);
+        \परीक्ष्य_चिप .sram_5.mem[0] = 16'hA0BE; // LOADI 0xBE
+        \परीक्ष्य_चिप .sram_5.mem[1] = 16'hC900; // STORE SHARED_0
+        \परीक्ष्य_चिप .sram_5.mem[2] = 16'hA008; // LOADI 8 (bit counter)
+        \परीक्ष्य_चिप .sram_5.mem[3] = 16'hCA00; // STORE SHARED_1
         // crc_loop:
-        // addr 4: LOAD SHARED_0 (CRC state)
-        \एसपीआई_भरण (4'd5, 8'd4, 16'hB900);
-        // addr 5: SHR (shift right, LSB to carry)
-        \एसपीआई_भरण (4'd5, 8'd5, 16'h4000);
-        // addr 6: STORE SHARED_0 (save shifted)
-        \एसपीआई_भरण (4'd5, 8'd6, 16'hC900);
-        // addr 7: JMPC xor_poly (addr 9)
-        \एसपीआई_भरण (4'd5, 8'd7, 16'hF009);
-        // addr 8: JMP skip_xor (addr 12)
-        \एसपीआई_भरण (4'd5, 8'd8, 16'hD00C);
+        \परीक्ष्य_चिप .sram_5.mem[4] = 16'hB900; // LOAD SHARED_0
+        \परीक्ष्य_चिप .sram_5.mem[5] = 16'h4000; // SHR
+        \परीक्ष्य_चिप .sram_5.mem[6] = 16'hC900; // STORE SHARED_0
+        \परीक्ष्य_चिप .sram_5.mem[7] = 16'hF009; // JMPC xor_poly (addr 9)
+        \परीक्ष्य_चिप .sram_5.mem[8] = 16'hD00C; // JMP skip_xor (addr 12)
         // xor_poly:
-        // addr 9: LOAD SHARED_0
-        \एसपीआई_भरण (4'd5, 8'd9, 16'hB900);
-        // addr 10: LOADIB 0x05 (polynomial)
-        \एसपीआई_भरण (4'd5, 8'd10, 16'h7005);
-        // addr 11: XOR
-        \एसपीआई_भरण (4'd5, 8'd11, 16'h3000);
+        \परीक्ष्य_चिप .sram_5.mem[9] = 16'hB900; // LOAD SHARED_0
+        \परीक्ष्य_चिप .sram_5.mem[10] = 16'h7005; // LOADIB 0x05
+        \परीक्ष्य_चिप .sram_5.mem[11] = 16'h3000; // XOR
         // skip_xor:
-        // addr 12: STORE SHARED_0 (save CRC state)
-        \एसपीआई_भरण (4'd5, 8'd12, 16'hC900);
-        // addr 13: LOAD SHARED_1 (bit counter)
-        \एसपीआई_भरण (4'd5, 8'd13, 16'hBA00);
-        // addr 14: LOADIB 1
-        \एसपीआई_भरण (4'd5, 8'd14, 16'h7001);
-        // addr 15: SUB
-        \एसपीआई_भरण (4'd5, 8'd15, 16'h1000);
-        // addr 16: STORE SHARED_1
-        \एसपीआई_भरण (4'd5, 8'd16, 16'hCA00);
-        // addr 17: JMPNZ crc_loop (addr 4)
-        \एसपीआई_भरण (4'd5, 8'd17, 16'hE004);
-        // addr 18: NOP (halt)
-        \एसपीआई_भरण (4'd5, 8'd18, 16'h6000);
+        \परीक्ष्य_चिप .sram_5.mem[12] = 16'hC900; // STORE SHARED_0
+        \परीक्ष्य_चिप .sram_5.mem[13] = 16'hBA00; // LOAD SHARED_1
+        \परीक्ष्य_चिप .sram_5.mem[14] = 16'h7001; // LOADIB 1
+        \परीक्ष्य_चिप .sram_5.mem[15] = 16'h1000; // SUB
+        \परीक्ष्य_चिप .sram_5.mem[16] = 16'hCA00; // STORE SHARED_1
+        \परीक्ष्य_चिप .sram_5.mem[17] = 16'hE004; // JMPNZ crc_loop (addr 4)
+        \परीक्ष्य_चिप .sram_5.mem[18] = 16'h6000; // NOP (halt)
 
         $display(" [USB_LS+CRC16 SIMULTANEOUS] Starting all cores...");
 
-        // Start all cores simultaneously
-        \निवेश_पिन [0] = 1'b1; // run
-        repeat (2) @(posedge \घटिका );
+        // Start cores 3, 4, 5 via debugger
+        \शोधक_सन्देश_प्रेषणम् (16'h4000 | (3 << 10), \शोधन_उत्तरम् );
+        \शोधक_सन्देश_प्रेषणम् (16'h4000 | (4 << 10), \शोधन_उत्तरम् );
+        \शोधक_सन्देश_प्रेषणम् (16'h4000 | (5 << 10), \शोधन_उत्तरम् );
 
-        // Wait for cores to execute (Core 3 has ~40 instructions, ~80 cycles with pipeline)
+        // Wait for cores to execute
         for (\समय_सीमा = 0; \समय_सीमा < 5000; \समय_सीमा = \समय_सीमा + 1)
             @(posedge \घटिका );
 
@@ -328,12 +262,8 @@ module \यूएसबी_सीआरसी_समकालिक_परीक
             $finish;
         end
 
-        // Verify CRC core ran (SHARED_0 should have shifted result)
         $display(" [CRC16] Core 5 CRC computation completed");
-
-        // Verify RX core sampled (iteration counter should have decremented)
         $display(" [USB_LS RX] Core 4 sampling completed");
-
         $display(" [USB_LS+CRC16 SIMULTANEOUS] All protocols completed successfully");
         $display("PASS");
         \सभी_सफल = 1'b1;

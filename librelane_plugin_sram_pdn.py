@@ -29,6 +29,7 @@ class ExtendPowerStripes(OdbpyStep):
         Variable("EXTEND_STRIPES_CLEARANCE", Decimal, "Spacing kept between a drawn stripe and the tile's signal pins on the stripe layer.", units="µm", default=Decimal("0.24")),
         Variable("EXTEND_STRIPES_PIN_FACE_MARGIN", Decimal, "No rail via stack within this distance of a macro edge that carries pins (the stack would block the pins' escape); 0 leaves pdngen's stacks alone.", units="µm", default=Decimal("3")),
         Variable("EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER", bool, "In each bit-cell array of an IHP SRAM, add a VPWR/VGND stripe pair on every other available pair position (the grid's pairs stay; the macro's standard-cell band is left as the grid gives it).", default=False),
+        Variable("EXTEND_STRIPES_MIN_PORT_WIDTH", Decimal, "Minimum stripe width (um) for a LEF port rect; narrower stripes keep metal but get no pin box (avoids TT precheck rejection). Set to FP_PDN_VWIDTH.", units="µm", default=Decimal("2.1")),
     ]
 
     def get_script_path(self):
@@ -42,7 +43,7 @@ class ExtendPowerStripes(OdbpyStep):
         ]
         if self.config["EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER"]:
             cmd += ["--sram-array-every-other"]
-        vwidth = self.config.get("FP_PDN_VWIDTH")
-        if vwidth is not None:
-            cmd += ["--min-port-width", str(vwidth)]
+        min_w = self.config["EXTEND_STRIPES_MIN_PORT_WIDTH"]
+        if min_w > 0:
+            cmd += ["--min-port-width", str(min_w)]
         return cmd
