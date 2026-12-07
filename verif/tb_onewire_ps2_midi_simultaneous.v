@@ -66,7 +66,7 @@ module \एकतन्तु_कुञ्जीपटल_मिडि_समक
     end
 
     // ================================================================
-    // Host SPI Tasks (identical to other testbenches)
+    // Host SPI Tasks (kept for TX_FIFO readback)
     // ================================================================
     task \एसपिआइ_अष्टक_प्रेषणम् (input [7:0] \दत्तम् );
         integer \बिट ;
@@ -77,13 +77,6 @@ module \एकतन्तु_कुञ्जीपटल_मिडि_समक
                 #50 \निवेश_पिन [1] = 1'b0;
             end
             #40;
-        end
-    endtask
-
-    task \एसराम_शब्द_लेखनम् (input [15:0] \शब्दम् );
-        begin
-            \एसपिआइ_अष्टक_प्रेषणम् (\शब्दम् [15:8]);
-            \एसपिआइ_अष्टक_प्रेषणम् (\शब्दम् [7:0]);
         end
     endtask
 
@@ -189,7 +182,7 @@ module \एकतन्तु_कुञ्जीपटल_मिडि_समक
     // ================================================================
     initial begin
         \त्रुटि_गणकः = 0;
-        \निवेश_पिन = 8'h01;
+        \निवेश_पिन = 8'h00;
         \सक्रिय_संकेत = 1'b1;
         \पुनःस्थापना_नकार = 1'b0;
         \मिडि_बाइट_गणकः = 0;
@@ -220,294 +213,242 @@ module \एकतन्तु_कुञ्जीपटल_मिडि_समक
 
         // ============================================================
         // Core 0: Dallas 1-Wire Master — Reset + ROM Read Command
-        // Pin 0 = DQ (open-drain: dir=1 out=0 pulls low; dir=0 = release/high)
-        // Protocol: 480us low (reset), release, wait 70us, sample presence,
-        //           then TX 0x33 (Read ROM), then RX 8 bytes
-        //
-        // ISA:
-        //   0x8p = PIN_CLR p (pin_out[p]=0)
-        //   0x9p = PIN_SET p (pin_out[p]=1)
-        //   0xA.imm = LOADI acc=imm
-        //   0xCF = STORE pin_dir
-        //   0xB6 = LOAD pin_state
-        //   0xC4 = STORE TX_FIFO
-        //   0x70.imm = LOADIB b=imm
-        //   0x10 = SUB
-        //   0xE.tgt = JMPNZ tgt
-        //   0xD.tgt = JMP tgt
-        //   0x40 = SHR
-        //   0x50 = SHL
+        // Direct SRAM init (addresses verified from 0)
         // ============================================================
-        // Core 0: 1-Wire Master Reset + Read ROM (simplified bit-bang)
-        \निवेश_पिन [0] = 1'b0; #80; \एसपिआइ_अष्टक_प्रेषणम् (8'h00);
-        // addr 0: set pin_dir[0]=1 (drive DQ)
-        \एसराम_शब्द_लेखनम् (16'hA001); // LOADI 0x01
-        \एसराम_शब्द_लेखनम् (16'hCF00); // STORE pin_dir = 0x01 (pin0 output)
-        // addr 2: drive DQ low for reset (480us ~ 24000 clocks, use timer)
-        \एसराम_शब्द_लेखनम् (16'h8000); // PIN_CLR 0 (DQ=0)
-        \एसराम_शब्द_लेखनम् (16'hA0C0); // LOADI 0xC0 (timer low = 192)
-        \एसराम_शब्द_लेखनम् (16'hC700); // STORE timer_lo
-        \एसराम_शब्द_लेखनम् (16'hA05E); // LOADI 0x5E (timer high = 94 -> 94*256+192=24256 ~ 485us)
-        \एसराम_शब्द_लेखनम् (16'hC800); // STORE timer_hi (starts countdown)
-        \एसराम_शब्द_लेखनम् (16'hB700); // LOAD timer (stalls until zero)
-        // addr 8: release DQ (dir=0 for float high)
-        \एसराम_शब्द_लेखनम् (16'hA000); // LOADI 0x00
-        \एसराम_शब्द_लेखनम् (16'hCF00); // STORE pin_dir = 0x00 (float)
-        // addr 10: wait ~70us (3500 clocks) for presence detect window
-        \एसराम_शब्द_लेखनम् (16'hA0AC); // LOADI 0xAC (172)
-        \एसराम_शब्द_लेखनम् (16'hC700); // STORE timer_lo
-        \एसराम_शब्द_लेखनम् (16'hA00D); // LOADI 0x0D (13 -> 13*256+172=3500)
-        \एसराम_शब्द_लेखनम् (16'hC800); // STORE timer_hi
-        \एसराम_शब्द_लेखनम् (16'hB700); // LOAD timer (wait)
-        // addr 15: sample DQ for presence (0=device present)
-        \एसराम_शब्द_लेखनम् (16'hB600); // LOAD pin_state -> acc = {0000, pin[3:0]}
-        \एसराम_शब्द_लेखनम् (16'h7001); // LOADIB 0x01
-        \एसराम_शब्द_लेखनम् (16'h2000); // AND -> isolate bit 0
-        \एसराम_शब्द_लेखनम् (16'hC400); // STORE TX_FIFO (0=present, 1=no device)
-        // addr 19: wait for rest of presence slot (~410us)
-        \एसराम_शब्द_लेखनम् (16'hA050); // LOADI 0x50
-        \एसराम_शब्द_लेखनम् (16'hC700); // STORE timer_lo
-        \एसराम_शब्द_लेखनम् (16'hA050); // LOADI 0x50 (80*256+80=20560 ~ 411us)
-        \एसराम_शब्द_लेखनम् (16'hC800); // STORE timer_hi
-        \एसराम_शब्द_लेखनम् (16'hB700); // LOAD timer
-        // addr 24: Write 0x33 (Read ROM) — 8 bits, LSB first
-        \एसराम_शब्द_लेखनम् (16'hA033); // LOADI 0x33
-        \एसराम_शब्द_लेखनम् (16'hC200); // STORE r2 (data byte)
-        \एसराम_शब्द_लेखनम् (16'hA008); // LOADI 8
-        \एसराम_शब्द_लेखनम् (16'hC300); // STORE r3 (bit counter)
+        \परीक्ष्य_चिप .sram_0.mem[0]  = 16'hA001; // LOADI 0x01
+        \परीक्ष्य_चिप .sram_0.mem[1]  = 16'hCF00; // STORE pin_dir = 0x01 (pin0 output)
+        \परीक्ष्य_चिप .sram_0.mem[2]  = 16'h8000; // PIN_CLR 0 (DQ=0)
+        \परीक्ष्य_चिप .sram_0.mem[3]  = 16'hA0C0; // LOADI 0xC0 (timer low=192)
+        \परीक्ष्य_चिप .sram_0.mem[4]  = 16'hC700; // STORE timer_lo
+        \परीक्ष्य_चिप .sram_0.mem[5]  = 16'hA05E; // LOADI 0x5E (timer high=94 -> 24256~485us)
+        \परीक्ष्य_चिप .sram_0.mem[6]  = 16'hC800; // STORE timer_hi
+        \परीक्ष्य_चिप .sram_0.mem[7]  = 16'hB700; // LOAD timer (stalls until zero)
+        \परीक्ष्य_चिप .sram_0.mem[8]  = 16'hA000; // LOADI 0x00
+        \परीक्ष्य_चिप .sram_0.mem[9]  = 16'hCF00; // STORE pin_dir=0 (float DQ)
+        \परीक्ष्य_चिप .sram_0.mem[10] = 16'hA0AC; // LOADI 0xAC (172)
+        \परीक्ष्य_चिप .sram_0.mem[11] = 16'hC700; // STORE timer_lo
+        \परीक्ष्य_चिप .sram_0.mem[12] = 16'hA00D; // LOADI 0x0D (13 -> 3500=70us)
+        \परीक्ष्य_चिप .sram_0.mem[13] = 16'hC800; // STORE timer_hi
+        \परीक्ष्य_चिप .sram_0.mem[14] = 16'hB700; // LOAD timer
+        \परीक्ष्य_चिप .sram_0.mem[15] = 16'hB600; // LOAD pin_state
+        \परीक्ष्य_चिप .sram_0.mem[16] = 16'h7001; // LOADIB 1
+        \परीक्ष्य_चिप .sram_0.mem[17] = 16'h2000; // AND (isolate bit 0)
+        \परीक्ष्य_चिप .sram_0.mem[18] = 16'hC400; // STORE TX_FIFO (0=present)
+        \परीक्ष्य_चिप .sram_0.mem[19] = 16'hA050; // LOADI 0x50
+        \परीक्ष्य_चिप .sram_0.mem[20] = 16'hC700; // STORE timer_lo
+        \परीक्ष्य_चिप .sram_0.mem[21] = 16'hA050; // LOADI 0x50 (20560~411us)
+        \परीक्ष्य_चिप .sram_0.mem[22] = 16'hC800; // STORE timer_hi
+        \परीक्ष्य_चिप .sram_0.mem[23] = 16'hB700; // LOAD timer
+        \परीक्ष्य_चिप .sram_0.mem[24] = 16'hA033; // LOADI 0x33 (Read ROM cmd)
+        \परीक्ष्य_चिप .sram_0.mem[25] = 16'hC200; // STORE r2
+        \परीक्ष्य_चिप .sram_0.mem[26] = 16'hA008; // LOADI 8
+        \परीक्ष्य_चिप .sram_0.mem[27] = 16'hC300; // STORE r3 (bit counter)
         // addr 28: TX bit loop
-        \एसराम_शब्द_लेखनम् (16'hA001); // LOADI 0x01
-        \एसराम_शब्द_लेखनम् (16'hCF00); // STORE pin_dir (drive)
-        \एसराम_शब्द_लेखनम् (16'h8000); // PIN_CLR 0 (DQ=0, start slot)
-        // 6us low start (300 clocks)
-        \एसराम_शब्द_लेखनम् (16'hA02C); // LOADI 44
-        \एसराम_शब्द_लेखनम् (16'hC700); // STORE timer_lo
-        \एसराम_शब्द_लेखनम् (16'hA001); // LOADI 1 -> 1*256+44=300
-        \एसराम_शब्द_लेखनम् (16'hC800); // STORE timer_hi
-        \एसराम_शब्द_लेखनम् (16'hB700); // LOAD timer
-        // Check LSB of r2: if 1, release bus (write-1 slot); if 0, hold low (write-0)
-        \एसराम_शब्द_लेखनम् (16'hB200); // LOAD r2
-        \एसराम_शब्द_लेखनम् (16'h7001); // LOADIB 1
-        \एसराम_शब्द_लेखनम् (16'h2000); // AND
-        \एसराम_शब्द_लेखनम् (16'hE02B); // JMPNZ addr_43 (release for '1' bit)
-        // write-0: hold low for rest of slot (~54us = 2700 clocks)
-        \एसराम_शब्द_लेखनम् (16'hA08C); // LOADI 0x8C (140)
-        \एसराम_शब्द_लेखनम् (16'hC700); // STORE timer_lo
-        \एसराम_शब्द_लेखनम् (16'hA00A); // LOADI 10 -> 10*256+140=2700
-        \एसराम_शब्द_लेखनम् (16'hC800); // STORE timer_hi
-        \एसराम_शब्द_लेखनम् (16'hB700); // LOAD timer
-        \एसराम_शब्द_लेखनम् (16'hD02D); // JMP addr_45 (skip release)
-        // addr 43: release bus for write-1
-        \एसराम_शब्द_लेखनम् (16'hA000); // LOADI 0
-        \एसराम_शब्द_लेखनम् (16'hCF00); // STORE pin_dir (float = high)
-        // addr 45: wait for slot recovery (~4us)
-        \एसराम_शब्द_लेखनम् (16'hA0C8); // LOADI 200
-        \एसराम_शब्द_लेखनम् (16'hC700); // STORE timer_lo
-        \एसराम_शब्द_लेखनम् (16'hA000); // LOADI 0 -> 200 clocks = 4us
-        \एसराम_शब्द_लेखनम् (16'hC800); // STORE timer_hi
-        \एसराम_शब्द_लेखनम् (16'hB700); // LOAD timer
-        // Release bus
-        \एसराम_शब्द_लेखनम् (16'hA000); // LOADI 0
-        \एसराम_शब्द_लेखनम् (16'hCF00); // STORE pin_dir (float)
-        // Shift r2 right for next bit
-        \एसराम_शब्द_लेखनम् (16'hB200); // LOAD r2
-        \एसराम_शब्द_लेखनम् (16'h4000); // SHR
-        \एसराम_शब्द_लेखनम् (16'hC200); // STORE r2
-        // Decrement bit counter
-        \एसराम_शब्द_लेखनम् (16'hB300); // LOAD r3
-        \एसराम_शब्द_लेखनम् (16'h7001); // LOADIB 1
-        \एसराम_शब्द_लेखनम् (16'h1000); // SUB
-        \एसराम_शब्द_लेखनम् (16'hC300); // STORE r3
-        \एसराम_शब्द_लेखनम् (16'hE01C); // JMPNZ addr_28 (loop)
-        // addr 61: Done TX 0x33, write result to TX_FIFO
-        \एसराम_शब्द_लेखनम् (16'hA033); // LOADI 0x33
-        \एसराम_शब्द_लेखनम् (16'hC400); // STORE TX_FIFO
-        // addr 63: Halt (infinite NOP loop)
-        \एसराम_शब्द_लेखनम् (16'hD03F); // JMP 63
-        \निवेश_पिन [0] = 1'b1; #100;
+        \परीक्ष्य_चिप .sram_0.mem[28] = 16'hA001; // LOADI 0x01
+        \परीक्ष्य_चिप .sram_0.mem[29] = 16'hCF00; // STORE pin_dir (drive)
+        \परीक्ष्य_चिप .sram_0.mem[30] = 16'h8000; // PIN_CLR 0 (DQ=0, start slot)
+        \परीक्ष्य_चिप .sram_0.mem[31] = 16'hA02C; // LOADI 44
+        \परीक्ष्य_चिप .sram_0.mem[32] = 16'hC700; // STORE timer_lo
+        \परीक्ष्य_चिप .sram_0.mem[33] = 16'hA001; // LOADI 1 (1*256+44=300=6us)
+        \परीक्ष्य_चिप .sram_0.mem[34] = 16'hC800; // STORE timer_hi
+        \परीक्ष्य_चिप .sram_0.mem[35] = 16'hB700; // LOAD timer
+        \परीक्ष्य_चिप .sram_0.mem[36] = 16'hB200; // LOAD r2
+        \परीक्ष्य_चिप .sram_0.mem[37] = 16'h7001; // LOADIB 1
+        \परीक्ष्य_चिप .sram_0.mem[38] = 16'h2000; // AND
+        \परीक्ष्य_चिप .sram_0.mem[39] = 16'hE02E; // JMPNZ 46 (release for '1' bit)
+        // write-0: hold low ~54us
+        \परीक्ष्य_चिप .sram_0.mem[40] = 16'hA08C; // LOADI 0x8C (140)
+        \परीक्ष्य_चिप .sram_0.mem[41] = 16'hC700; // STORE timer_lo
+        \परीक्ष्य_चिप .sram_0.mem[42] = 16'hA00A; // LOADI 10 (10*256+140=2700)
+        \परीक्ष्य_चिप .sram_0.mem[43] = 16'hC800; // STORE timer_hi
+        \परीक्ष्य_चिप .sram_0.mem[44] = 16'hB700; // LOAD timer
+        \परीक्ष्य_चिप .sram_0.mem[45] = 16'hD030; // JMP 48 (skip release)
+        // addr 46: release bus for write-1
+        \परीक्ष्य_चिप .sram_0.mem[46] = 16'hA000; // LOADI 0
+        \परीक्ष्य_चिप .sram_0.mem[47] = 16'hCF00; // STORE pin_dir (float=high)
+        // addr 48: slot recovery ~4us
+        \परीक्ष्य_चिप .sram_0.mem[48] = 16'hA0C8; // LOADI 200
+        \परीक्ष्य_चिप .sram_0.mem[49] = 16'hC700; // STORE timer_lo
+        \परीक्ष्य_चिप .sram_0.mem[50] = 16'hA000; // LOADI 0 (200 clocks=4us)
+        \परीक्ष्य_चिप .sram_0.mem[51] = 16'hC800; // STORE timer_hi
+        \परीक्ष्य_चिप .sram_0.mem[52] = 16'hB700; // LOAD timer
+        \परीक्ष्य_चिप .sram_0.mem[53] = 16'hA000; // LOADI 0
+        \परीक्ष्य_चिप .sram_0.mem[54] = 16'hCF00; // STORE pin_dir (float)
+        \परीक्ष्य_चिप .sram_0.mem[55] = 16'hB200; // LOAD r2
+        \परीक्ष्य_चिप .sram_0.mem[56] = 16'h4000; // SHR
+        \परीक्ष्य_चिप .sram_0.mem[57] = 16'hC200; // STORE r2
+        \परीक्ष्य_चिप .sram_0.mem[58] = 16'hB300; // LOAD r3
+        \परीक्ष्य_चिप .sram_0.mem[59] = 16'h7001; // LOADIB 1
+        \परीक्ष्य_चिप .sram_0.mem[60] = 16'h1000; // SUB
+        \परीक्ष्य_चिप .sram_0.mem[61] = 16'hC300; // STORE r3
+        \परीक्ष्य_चिप .sram_0.mem[62] = 16'hE01C; // JMPNZ 28 (loop)
+        \परीक्ष्य_चिप .sram_0.mem[63] = 16'hA033; // LOADI 0x33
+        \परीक्ष्य_चिप .sram_0.mem[64] = 16'hC400; // STORE TX_FIFO
+        \परीक्ष्य_चिप .sram_0.mem[65] = 16'hD041; // JMP 65 (halt)
 
         // ============================================================
         // Core 6: PS/2 Device TX — sends scancode 0x1C (LSB first)
-        // PS/2: device drives CLK and DATA (open-drain)
-        // Frame: START(0) D0..D7 PARITY STOP(1)
-        // CLK period ~60-100us, we use 80us = 4000 clocks
-        // Core 6 uses uio[4]=CLK, uio[5]=DATA
-        // pin[0] = uio[4], pin[1] = uio[5]
+        // pin[0]=uio[4]=CLK, pin[1]=uio[5]=DATA (open-drain)
+        // Frame: START(0) D0..D7 PARITY STOP(1), CLK ~80us period
         // ============================================================
-        \निवेश_पिन [0] = 1'b0; #80; \एसपिआइ_अष्टक_प्रेषणम् (8'h06);
-        // addr 0: set pin_dir = 0x03 (drive CLK and DATA)
-        \एसराम_शब्द_लेखनम् (16'hA003); // LOADI 0x03
-        \एसराम_शब्द_लेखनम् (16'hCF00); // STORE pin_dir
-        // addr 2: CLK and DATA idle high
-        \एसराम_शब्द_लेखनम् (16'h9000); // PIN_SET 0 (CLK=1)
-        \एसराम_शब्द_लेखनम् (16'h9100); // PIN_SET 1 (DATA=1)
-        // addr 4: load scancode 0x1C into r2
-        \एसराम_शब्द_लेखनम् (16'hA01C); // LOADI 0x1C
-        \एसराम_शब्द_लेखनम् (16'hC200); // STORE r2
-        // addr 6: bit counter = 8 in r3
-        \एसराम_शब्द_लेखनम् (16'hA008); // LOADI 8
-        \एसराम_शब्द_लेखनम् (16'hC300); // STORE r3
-        // addr 8: initial delay 100us
-        \एसराम_शब्द_लेखनम् (16'hA088); // LOADI 0x88 (136)
-        \एसराम_शब्द_लेखनम् (16'hC700); // STORE timer_lo
-        \एसराम_शब्द_लेखनम् (16'hA013); // LOADI 0x13 (19 -> 19*256+136=5000 = 100us)
-        \एसराम_शब्द_लेखनम् (16'hC800); // STORE timer_hi
-        \एसराम_शब्द_लेखनम् (16'hB700); // LOAD timer
-        // addr 13: START bit (DATA=0, CLK high->low->high)
-        \एसराम_शब्द_लेखनम् (16'h8100); // PIN_CLR 1 (DATA=0 start bit)
-        // half CLK period delay (40us = 2000 clocks)
-        \एसराम_शब्द_लेखनम् (16'hA0D0); // LOADI 0xD0 (208)
-        \एसराम_शब्द_लेखनम् (16'hC700); // STORE timer_lo
-        \एसराम_शब्द_लेखनम् (16'hA007); // LOADI 7 -> 7*256+208=2000
-        \एसराम_शब्द_लेखनम् (16'hC800); // STORE timer_hi
-        \एसराम_शब्द_लेखनम् (16'hB700); // LOAD timer
-        \एसराम_शब्द_लेखनम् (16'h8000); // PIN_CLR 0 (CLK=0 falling edge — data sampled)
+        \परीक्ष्य_चिप .sram_6.mem[0]  = 16'hA003; // LOADI 0x03
+        \परीक्ष्य_चिप .sram_6.mem[1]  = 16'hCF00; // STORE pin_dir (drive CLK+DATA)
+        \परीक्ष्य_चिप .sram_6.mem[2]  = 16'h9000; // PIN_SET 0 (CLK=1)
+        \परीक्ष्य_चिप .sram_6.mem[3]  = 16'h9100; // PIN_SET 1 (DATA=1)
+        \परीक्ष्य_चिप .sram_6.mem[4]  = 16'hA01C; // LOADI 0x1C (scancode)
+        \परीक्ष्य_चिप .sram_6.mem[5]  = 16'hC200; // STORE r2
+        \परीक्ष्य_चिप .sram_6.mem[6]  = 16'hA008; // LOADI 8
+        \परीक्ष्य_चिप .sram_6.mem[7]  = 16'hC300; // STORE r3 (bit counter)
+        // initial delay 100us
+        \परीक्ष्य_चिप .sram_6.mem[8]  = 16'hA088; // LOADI 0x88 (136)
+        \परीक्ष्य_चिप .sram_6.mem[9]  = 16'hC700; // STORE timer_lo
+        \परीक्ष्य_चिप .sram_6.mem[10] = 16'hA013; // LOADI 0x13 (19*256+136=5000=100us)
+        \परीक्ष्य_चिप .sram_6.mem[11] = 16'hC800; // STORE timer_hi
+        \परीक्ष्य_चिप .sram_6.mem[12] = 16'hB700; // LOAD timer
+        // START bit: DATA=0
+        \परीक्ष्य_चिप .sram_6.mem[13] = 16'h8100; // PIN_CLR 1 (DATA=0)
+        // half CLK period (40us=2000 clocks)
+        \परीक्ष्य_चिप .sram_6.mem[14] = 16'hA0D0; // LOADI 208
+        \परीक्ष्य_चिप .sram_6.mem[15] = 16'hC700; // STORE timer_lo
+        \परीक्ष्य_चिप .sram_6.mem[16] = 16'hA007; // LOADI 7 (7*256+208=2000)
+        \परीक्ष्य_चिप .sram_6.mem[17] = 16'hC800; // STORE timer_hi
+        \परीक्ष्य_चिप .sram_6.mem[18] = 16'hB700; // LOAD timer
+        \परीक्ष्य_चिप .sram_6.mem[19] = 16'h8000; // PIN_CLR 0 (CLK=0 — falling edge, data sampled)
         // second half CLK
-        \एसराम_शब्द_लेखनम् (16'hA0D0); // LOADI 0xD0
-        \एसराम_शब्द_लेखनम् (16'hC700); // STORE timer_lo
-        \एसराम_शब्द_लेखनम् (16'hA007); // LOADI 7
-        \एसराम_शब्द_लेखनम् (16'hC800); // STORE timer_hi
-        \एसराम_शब्द_लेखनम् (16'hB700); // LOAD timer
-        \एसराम_शब्द_लेखनम् (16'h9000); // PIN_SET 0 (CLK=1 rising edge)
-        // addr 27: DATA bit loop — 8 data bits LSB first
-        // Set DATA from LSB of r2
-        \एसराम_शब्द_लेखनम् (16'hB200); // LOAD r2
-        \एसराम_शब्द_लेखनम् (16'h7001); // LOADIB 1
-        \एसराम_शब्द_लेखनम् (16'h2000); // AND
-        \एसराम_शब्द_लेखनम् (16'hE020); // JMPNZ addr_32 (bit=1 -> set DATA)
-        \एसराम_शब्द_लेखनम् (16'h8100); // PIN_CLR 1 (DATA=0)
-        \एसराम_शब्द_लेखनम् (16'hD021); // JMP addr_33
-        // addr 32:
-        \एसराम_शब्द_लेखनम् (16'h9100); // PIN_SET 1 (DATA=1)
+        \परीक्ष्य_चिप .sram_6.mem[20] = 16'hA0D0; // LOADI 208
+        \परीक्ष्य_चिप .sram_6.mem[21] = 16'hC700; // STORE timer_lo
+        \परीक्ष्य_चिप .sram_6.mem[22] = 16'hA007; // LOADI 7
+        \परीक्ष्य_चिप .sram_6.mem[23] = 16'hC800; // STORE timer_hi
+        \परीक्ष्य_चिप .sram_6.mem[24] = 16'hB700; // LOAD timer
+        \परीक्ष्य_चिप .sram_6.mem[25] = 16'h9000; // PIN_SET 0 (CLK=1)
+        // addr 26: DATA bit loop — 8 data bits LSB first
+        \परीक्ष्य_चिप .sram_6.mem[26] = 16'hB200; // LOAD r2
+        \परीक्ष्य_चिप .sram_6.mem[27] = 16'h7001; // LOADIB 1
+        \परीक्ष्य_चिप .sram_6.mem[28] = 16'h2000; // AND
+        \परीक्ष्य_चिप .sram_6.mem[29] = 16'hE020; // JMPNZ 32 (bit=1 -> set DATA)
+        \परीक्ष्य_चिप .sram_6.mem[30] = 16'h8100; // PIN_CLR 1 (DATA=0)
+        \परीक्ष्य_चिप .sram_6.mem[31] = 16'hD021; // JMP 33 (skip PIN_SET)
+        // addr 32: set DATA=1
+        \परीक्ष्य_चिप .sram_6.mem[32] = 16'h9100; // PIN_SET 1 (DATA=1)
         // addr 33: half CLK delay
-        \एसराम_शब्द_लेखनम् (16'hA0D0); // LOADI 208
-        \एसराम_शब्द_लेखनम् (16'hC700); // STORE timer_lo
-        \एसराम_शब्द_लेखनम् (16'hA007); // LOADI 7
-        \एसराम_शब्द_लेखनम् (16'hC800); // STORE timer_hi
-        \एसराम_शब्द_लेखनम् (16'hB700); // LOAD timer
-        \एसराम_शब्द_लेखनम् (16'h8000); // PIN_CLR 0 (CLK=0 falling edge)
+        \परीक्ष्य_चिप .sram_6.mem[33] = 16'hA0D0; // LOADI 208
+        \परीक्ष्य_चिप .sram_6.mem[34] = 16'hC700; // STORE timer_lo
+        \परीक्ष्य_चिप .sram_6.mem[35] = 16'hA007; // LOADI 7
+        \परीक्ष्य_चिप .sram_6.mem[36] = 16'hC800; // STORE timer_hi
+        \परीक्ष्य_चिप .sram_6.mem[37] = 16'hB700; // LOAD timer
+        \परीक्ष्य_चिप .sram_6.mem[38] = 16'h8000; // PIN_CLR 0 (CLK=0 — falling edge)
         // second half
-        \एसराम_शब्द_लेखनम् (16'hA0D0); // LOADI 208
-        \एसराम_शब्द_लेखनम् (16'hC700); // STORE timer_lo
-        \एसराम_शब्द_लेखनम् (16'hA007); // LOADI 7
-        \एसराम_शब्द_लेखनम् (16'hC800); // STORE timer_hi
-        \एसराम_शब्द_लेखनम् (16'hB700); // LOAD timer
-        \एसराम_शब्द_लेखनम् (16'h9000); // PIN_SET 0 (CLK=1)
-        // Shift r2 right
-        \एसराम_शब्द_लेखनम् (16'hB200); // LOAD r2
-        \एसराम_शब्द_लेखनम् (16'h4000); // SHR
-        \एसराम_शब्द_लेखनम् (16'hC200); // STORE r2
-        // Decrement r3
-        \एसराम_शब्द_लेखनम् (16'hB300); // LOAD r3
-        \एसराम_शब्द_लेखनम् (16'h7001); // LOADIB 1
-        \एसराम_शब्द_लेखनम् (16'h1000); // SUB
-        \एसराम_शब्द_लेखनम् (16'hC300); // STORE r3
-        \एसराम_शब्द_लेखनम् (16'hE01B); // JMPNZ addr_27 (loop data bits)
-        // addr 53: Parity bit (odd parity of 0x1C = 00011100 -> 3 ones -> parity=1)
-        \एसराम_शब्द_लेखनम् (16'h9100); // PIN_SET 1 (DATA=1 parity)
-        \एसराम_शब्द_लेखनम् (16'hA0D0); // LOADI 208
-        \एसराम_शब्द_लेखनम् (16'hC700); // STORE timer_lo
-        \एसराम_शब्द_लेखनम् (16'hA007); // LOADI 7
-        \एसराम_शब्द_लेखनम् (16'hC800); // STORE timer_hi
-        \एसराम_शब्द_लेखनम् (16'hB700); // LOAD timer
-        \एसराम_शब्द_लेखनम् (16'h8000); // PIN_CLR 0 (CLK=0)
-        \एसराम_शब्द_लेखनम् (16'hA0D0); // LOADI 208
-        \एसराम_शब्द_लेखनम् (16'hC700); // STORE timer_lo
-        \एसराम_शब्द_लेखनम् (16'hA007); // LOADI 7
-        \एसराम_शब्द_लेखनम् (16'hC800); // STORE timer_hi
-        \एसराम_शब्द_लेखनम् (16'hB700); // LOAD timer
-        \एसराम_शब्द_लेखनम् (16'h9000); // PIN_SET 0 (CLK=1)
+        \परीक्ष्य_चिप .sram_6.mem[39] = 16'hA0D0; // LOADI 208
+        \परीक्ष्य_चिप .sram_6.mem[40] = 16'hC700; // STORE timer_lo
+        \परीक्ष्य_चिप .sram_6.mem[41] = 16'hA007; // LOADI 7
+        \परीक्ष्य_चिप .sram_6.mem[42] = 16'hC800; // STORE timer_hi
+        \परीक्ष्य_चिप .sram_6.mem[43] = 16'hB700; // LOAD timer
+        \परीक्ष्य_चिप .sram_6.mem[44] = 16'h9000; // PIN_SET 0 (CLK=1)
+        // shift r2 right
+        \परीक्ष्य_चिप .sram_6.mem[45] = 16'hB200; // LOAD r2
+        \परीक्ष्य_चिप .sram_6.mem[46] = 16'h4000; // SHR
+        \परीक्ष्य_चिप .sram_6.mem[47] = 16'hC200; // STORE r2
+        // decrement bit counter
+        \परीक्ष्य_चिप .sram_6.mem[48] = 16'hB300; // LOAD r3
+        \परीक्ष्य_चिप .sram_6.mem[49] = 16'h7001; // LOADIB 1
+        \परीक्ष्य_चिप .sram_6.mem[50] = 16'h1000; // SUB
+        \परीक्ष्य_चिप .sram_6.mem[51] = 16'hC300; // STORE r3
+        \परीक्ष्य_चिप .sram_6.mem[52] = 16'hE01A; // JMPNZ 26 (loop data bits)
+        // addr 53: Parity bit (0x1C=00011100 -> 3 ones -> odd parity=1)
+        \परीक्ष्य_चिप .sram_6.mem[53] = 16'h9100; // PIN_SET 1 (DATA=1 parity)
+        \परीक्ष्य_चिप .sram_6.mem[54] = 16'hA0D0; // LOADI 208
+        \परीक्ष्य_चिप .sram_6.mem[55] = 16'hC700; // STORE timer_lo
+        \परीक्ष्य_चिप .sram_6.mem[56] = 16'hA007; // LOADI 7
+        \परीक्ष्य_चिप .sram_6.mem[57] = 16'hC800; // STORE timer_hi
+        \परीक्ष्य_चिप .sram_6.mem[58] = 16'hB700; // LOAD timer
+        \परीक्ष्य_चिप .sram_6.mem[59] = 16'h8000; // PIN_CLR 0 (CLK=0)
+        \परीक्ष्य_चिप .sram_6.mem[60] = 16'hA0D0; // LOADI 208
+        \परीक्ष्य_चिप .sram_6.mem[61] = 16'hC700; // STORE timer_lo
+        \परीक्ष्य_चिप .sram_6.mem[62] = 16'hA007; // LOADI 7
+        \परीक्ष्य_चिप .sram_6.mem[63] = 16'hC800; // STORE timer_hi
+        \परीक्ष्य_चिप .sram_6.mem[64] = 16'hB700; // LOAD timer
+        \परीक्ष्य_चिप .sram_6.mem[65] = 16'h9000; // PIN_SET 0 (CLK=1)
         // addr 66: Stop bit (DATA=1)
-        \एसराम_शब्द_लेखनम् (16'h9100); // PIN_SET 1 (DATA=1 stop bit)
-        \एसराम_शब्द_लेखनम् (16'hA0D0); // LOADI 208
-        \एसराम_शब्द_लेखनम् (16'hC700); // STORE timer_lo
-        \एसराम_शब्द_लेखनम् (16'hA007); // LOADI 7
-        \एसराम_शब्द_लेखनम् (16'hC800); // STORE timer_hi
-        \एसराम_शब्द_लेखनम् (16'hB700); // LOAD timer
-        \एसराम_शब्द_लेखनम् (16'h8000); // PIN_CLR 0 (CLK=0)
-        \एसराम_शब्द_लेखनम् (16'hA0D0); // LOADI 208
-        \एसराम_शब्द_लेखनम् (16'hC700); // STORE timer_lo
-        \एसराम_शब्द_लेखनम् (16'hA007); // LOADI 7
-        \एसराम_शब्द_लेखनम् (16'hC800); // STORE timer_hi
-        \एसराम_शब्द_लेखनम् (16'hB700); // LOAD timer
-        \एसराम_शब्द_लेखनम् (16'h9000); // PIN_SET 0 (CLK=1)
-        // addr 79: write sent byte to TX_FIFO for verification
-        \एसराम_शब्द_लेखनम् (16'hA01C); // LOADI 0x1C
-        \एसराम_शब्द_लेखनम् (16'hC400); // STORE TX_FIFO
-        // addr 81: halt
-        \एसराम_शब्द_लेखनम् (16'hD051); // JMP 81
-        \निवेश_पिन [0] = 1'b1; #100;
+        \परीक्ष्य_चिप .sram_6.mem[66] = 16'h9100; // PIN_SET 1 (DATA=1)
+        \परीक्ष्य_चिप .sram_6.mem[67] = 16'hA0D0; // LOADI 208
+        \परीक्ष्य_चिप .sram_6.mem[68] = 16'hC700; // STORE timer_lo
+        \परीक्ष्य_चिप .sram_6.mem[69] = 16'hA007; // LOADI 7
+        \परीक्ष्य_चिप .sram_6.mem[70] = 16'hC800; // STORE timer_hi
+        \परीक्ष्य_चिप .sram_6.mem[71] = 16'hB700; // LOAD timer
+        \परीक्ष्य_चिप .sram_6.mem[72] = 16'h8000; // PIN_CLR 0 (CLK=0)
+        \परीक्ष्य_चिप .sram_6.mem[73] = 16'hA0D0; // LOADI 208
+        \परीक्ष्य_चिप .sram_6.mem[74] = 16'hC700; // STORE timer_lo
+        \परीक्ष्य_चिप .sram_6.mem[75] = 16'hA007; // LOADI 7
+        \परीक्ष्य_चिप .sram_6.mem[76] = 16'hC800; // STORE timer_hi
+        \परीक्ष्य_चिप .sram_6.mem[77] = 16'hB700; // LOAD timer
+        \परीक्ष्य_चिप .sram_6.mem[78] = 16'h9000; // PIN_SET 0 (CLK=1)
+        // write sent byte to TX_FIFO
+        \परीक्ष्य_चिप .sram_6.mem[79] = 16'hA01C; // LOADI 0x1C
+        \परीक्ष्य_चिप .sram_6.mem[80] = 16'hC400; // STORE TX_FIFO
+        \परीक्ष्य_चिप .sram_6.mem[81] = 16'hD051; // JMP 81 (halt)
 
         // ============================================================
-        // Core 7: MIDI TX 31.25 kbaud on uio[6] — Note On (0x90, 0x3C, 0x7F)
-        // MIDI is UART 8N1 at 31250 baud
-        // Bit period = 32us = 1600 clocks @ 50MHz
-        // Uses pin[2] = uio[6] as TX (push-pull)
+        // Core 7: MIDI TX 31.25 kbaud on uio[6] — Note On (0x90)
+        // pin[2]=uio[6] as TX (push-pull), bit period 32us=1600 clocks
         // ============================================================
-        \निवेश_पिन [0] = 1'b0; #80; \एसपिआइ_अष्टक_प्रेषणम् (8'h07);
-        // addr 0: set pin_dir = 0x04 (pin[2] = uio[6] output)
-        \एसराम_शब्द_लेखनम् (16'hA004); // LOADI 0x04
-        \एसराम_शब्द_लेखनम् (16'hCF00); // STORE pin_dir
-        // addr 2: TX idle high
-        \एसराम_शब्द_लेखनम् (16'h9200); // PIN_SET 2 (TX=1 idle)
-        // addr 3: initial delay 200us
-        \एसराम_शब्द_लेखनम् (16'hA010); // LOADI 0x10
-        \एसराम_शब्द_लेखनम् (16'hC700); // STORE timer_lo
-        \एसराम_शब्द_लेखनम् (16'hA027); // LOADI 0x27 (39*256+16=10000 = 200us)
-        \एसराम_शब्द_लेखनम् (16'hC800); // STORE timer_hi
-        \एसराम_शब्द_लेखनम् (16'hB700); // LOAD timer
-        // ---- TX byte subroutine inline: byte in r2, 8 data bits LSB first ----
-        // TX byte 1: 0x90 (Note On, channel 0)
-        \एसराम_शब्द_लेखनम् (16'hA090); // LOADI 0x90
-        \एसराम_शब्द_लेखनम् (16'hC200); // STORE r2
-        \एसराम_शब्द_लेखनम् (16'hA008); // LOADI 8
-        \एसराम_शब्द_लेखनम् (16'hC300); // STORE r3 (bit counter)
+        \परीक्ष्य_चिप .sram_7.mem[0]  = 16'hA004; // LOADI 0x04
+        \परीक्ष्य_चिप .sram_7.mem[1]  = 16'hCF00; // STORE pin_dir (pin[2]=uio[6] output)
+        \परीक्ष्य_चिप .sram_7.mem[2]  = 16'h9200; // PIN_SET 2 (TX=1 idle)
+        // initial delay 200us
+        \परीक्ष्य_चिप .sram_7.mem[3]  = 16'hA010; // LOADI 0x10
+        \परीक्ष्य_चिप .sram_7.mem[4]  = 16'hC700; // STORE timer_lo
+        \परीक्ष्य_चिप .sram_7.mem[5]  = 16'hA027; // LOADI 0x27 (39*256+16=10000=200us)
+        \परीक्ष्य_चिप .sram_7.mem[6]  = 16'hC800; // STORE timer_hi
+        \परीक्ष्य_चिप .sram_7.mem[7]  = 16'hB700; // LOAD timer
+        // TX byte: 0x90 (Note On, channel 0)
+        \परीक्ष्य_चिप .sram_7.mem[8]  = 16'hA090; // LOADI 0x90
+        \परीक्ष्य_चिप .sram_7.mem[9]  = 16'hC200; // STORE r2
+        \परीक्ष्य_चिप .sram_7.mem[10] = 16'hA008; // LOADI 8
+        \परीक्ष्य_चिप .sram_7.mem[11] = 16'hC300; // STORE r3 (bit counter)
         // Start bit: TX=0
-        \एसराम_शब्द_लेखनम् (16'h8200); // PIN_CLR 2 (TX=0)
-        // Bit period delay (1600 clocks = 32us)
-        \एसराम_शब्द_लेखनम् (16'hA040); // LOADI 0x40 (64)
-        \एसराम_शब्द_लेखनम् (16'hC700); // STORE timer_lo
-        \एसराम_शब्द_लेखनम् (16'hA006); // LOADI 6 -> 6*256+64=1600
-        \एसराम_शब्द_लेखनम् (16'hC800); // STORE timer_hi
-        \एसराम_शब्द_लेखनम् (16'hB700); // LOAD timer
+        \परीक्ष्य_चिप .sram_7.mem[12] = 16'h8200; // PIN_CLR 2 (TX=0)
+        // Bit period delay (1600 clocks=32us)
+        \परीक्ष्य_चिप .sram_7.mem[13] = 16'hA040; // LOADI 64
+        \परीक्ष्य_चिप .sram_7.mem[14] = 16'hC700; // STORE timer_lo
+        \परीक्ष्य_चिप .sram_7.mem[15] = 16'hA006; // LOADI 6 (6*256+64=1600)
+        \परीक्ष्य_चिप .sram_7.mem[16] = 16'hC800; // STORE timer_hi
+        \परीक्ष्य_चिप .sram_7.mem[17] = 16'hB700; // LOAD timer
         // addr 18: data bit loop
-        \एसराम_शब्द_लेखनम् (16'hB200); // LOAD r2
-        \एसराम_शब्द_लेखनम् (16'h7001); // LOADIB 1
-        \एसराम_शब्द_लेखनम् (16'h2000); // AND
-        \एसराम_शब्द_लेखनम् (16'hE017); // JMPNZ addr_23 (bit=1)
-        \एसराम_शब्द_लेखनम् (16'h8200); // PIN_CLR 2 (TX=0)
-        \एसराम_शब्द_लेखनम् (16'hD018); // JMP addr_24
-        // addr 23:
-        \एसराम_शब्द_लेखनम् (16'h9200); // PIN_SET 2 (TX=1)
-        // addr 24: bit period delay
-        \एसराम_शब्द_लेखनम् (16'hA040); // LOADI 64
-        \एसराम_शब्द_लेखनम् (16'hC700); // STORE timer_lo
-        \एसराम_शब्द_लेखनम् (16'hA006); // LOADI 6
-        \एसराम_शब्द_लेखनम् (16'hC800); // STORE timer_hi
-        \एसराम_शब्द_लेखनम् (16'hB700); // LOAD timer
+        \परीक्ष्य_चिप .sram_7.mem[18] = 16'hB200; // LOAD r2
+        \परीक्ष्य_चिप .sram_7.mem[19] = 16'h7001; // LOADIB 1
+        \परीक्ष्य_चिप .sram_7.mem[20] = 16'h2000; // AND
+        \परीक्ष्य_चिप .sram_7.mem[21] = 16'hE018; // JMPNZ 24 (bit=1 -> set TX)
+        \परीक्ष्य_चिप .sram_7.mem[22] = 16'h8200; // PIN_CLR 2 (TX=0)
+        \परीक्ष्य_चिप .sram_7.mem[23] = 16'hD019; // JMP 25 (skip PIN_SET)
+        // addr 24: TX=1
+        \परीक्ष्य_चिप .sram_7.mem[24] = 16'h9200; // PIN_SET 2 (TX=1)
+        // addr 25: bit period delay
+        \परीक्ष्य_चिप .sram_7.mem[25] = 16'hA040; // LOADI 64
+        \परीक्ष्य_चिप .sram_7.mem[26] = 16'hC700; // STORE timer_lo
+        \परीक्ष्य_चिप .sram_7.mem[27] = 16'hA006; // LOADI 6
+        \परीक्ष्य_चिप .sram_7.mem[28] = 16'hC800; // STORE timer_hi
+        \परीक्ष्य_चिप .sram_7.mem[29] = 16'hB700; // LOAD timer
         // shift r2
-        \एसराम_शब्द_लेखनम् (16'hB200); // LOAD r2
-        \एसराम_शब्द_लेखनम् (16'h4000); // SHR
-        \एसराम_शब्द_लेखनम् (16'hC200); // STORE r2
+        \परीक्ष्य_चिप .sram_7.mem[30] = 16'hB200; // LOAD r2
+        \परीक्ष्य_चिप .sram_7.mem[31] = 16'h4000; // SHR
+        \परीक्ष्य_चिप .sram_7.mem[32] = 16'hC200; // STORE r2
         // dec r3
-        \एसराम_शब्द_लेखनम् (16'hB300); // LOAD r3
-        \एसराम_शब्द_लेखनम् (16'h7001); // LOADIB 1
-        \एसराम_शब्द_लेखनम् (16'h1000); // SUB
-        \एसराम_शब्द_लेखनम् (16'hC300); // STORE r3
-        \एसराम_शब्द_लेखनम् (16'hE012); // JMPNZ addr_18
+        \परीक्ष्य_चिप .sram_7.mem[33] = 16'hB300; // LOAD r3
+        \परीक्ष्य_चिप .sram_7.mem[34] = 16'h7001; // LOADIB 1
+        \परीक्ष्य_चिप .sram_7.mem[35] = 16'h1000; // SUB
+        \परीक्ष्य_चिप .sram_7.mem[36] = 16'hC300; // STORE r3
+        \परीक्ष्य_चिप .sram_7.mem[37] = 16'hE012; // JMPNZ 18 (loop)
         // Stop bit: TX=1
-        \एसराम_शब्द_लेखनम् (16'h9200); // PIN_SET 2 (TX=1)
-        \एसराम_शब्द_लेखनम् (16'hA040); // LOADI 64
-        \एसराम_शब्द_लेखनम् (16'hC700); // STORE timer_lo
-        \एसराम_शब्द_लेखनम् (16'hA006); // LOADI 6
-        \एसराम_शब्द_लेखनम् (16'hC800); // STORE timer_hi
-        \एसराम_शब्द_लेखनम् (16'hB700); // LOAD timer
+        \परीक्ष्य_चिप .sram_7.mem[38] = 16'h9200; // PIN_SET 2 (TX=1)
+        \परीक्ष्य_चिप .sram_7.mem[39] = 16'hA040; // LOADI 64
+        \परीक्ष्य_चिप .sram_7.mem[40] = 16'hC700; // STORE timer_lo
+        \परीक्ष्य_चिप .sram_7.mem[41] = 16'hA006; // LOADI 6
+        \परीक्ष्य_चिप .sram_7.mem[42] = 16'hC800; // STORE timer_hi
+        \परीक्ष्य_चिप .sram_7.mem[43] = 16'hB700; // LOAD timer
         // Write 0x90 to TX_FIFO
-        \एसराम_शब्द_लेखनम् (16'hA090); // LOADI 0x90
-        \एसराम_शब्द_लेखनम् (16'hC400); // STORE TX_FIFO
-        // addr 44: Halt
-        \एसराम_शब्द_लेखनम् (16'hD02C); // JMP 44
-        \निवेश_पिन [0] = 1'b1; #100;
+        \परीक्ष्य_चिप .sram_7.mem[44] = 16'hA090; // LOADI 0x90
+        \परीक्ष्य_चिप .sram_7.mem[45] = 16'hC400; // STORE TX_FIFO
+        \परीक्ष्य_चिप .sram_7.mem[46] = 16'hD02E; // JMP 46 (halt)
 
         // ============================================================
         // Start all 3 cores simultaneously
