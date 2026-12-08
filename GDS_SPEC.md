@@ -2,7 +2,7 @@
 
 **Project:** PivotVLSI 10-Core Pipelined SRAM Protocol Emulator (`tt_um_protocol_emulator`)  
 **Target:** Jane Street ASIC Competition (IHP 130 nm SG13CMOS5L via Tiny Tapeout)  
-**Floorplan Status:** Patched in [`src/config.json`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/config.json) (pin-safe SRAM `ROUTING_OBSTRUCTIONS` + `y = 574.56` top SRAM row) — awaiting GDS CI re-run after baseline run `46161641977`.
+**Floorplan Status:** ✅ GDS CI **PASSED** — run [`47972773408`](https://github.com/pivotvlsi/jane_street_asic_protocol_emulator/actions/runs/47972773408) (`857cc9b`, 2026-12-08). All precheck, DRC, LVS, and viewer jobs green.
 
 ---
 
@@ -19,13 +19,13 @@
 
 ---
 
-## 2. Synthesis & Baseline PnR Metrics (Baseline Run `46161641977`)
-*(Measured from the pre-obstruction CI run artifacts in [`physical_design/runs/wokwi/`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/physical_design/runs/wokwi):)*
+## 2. Synthesis & PnR Metrics
+*(Baseline measurements from run `46161641977`; latest passing run `47972773408`.)*
 - **Synthesized Instance Count (`06-yosys-synthesis`):** `19,454` total (`10` SRAM macros + `19,444` stdcells, including `2,863` `sg13cmos5l_dfrbpq_1` flip-flops, `0` unmapped cells, `0` latches)
 - **Synthesized Stdcell Area:** $306,794.33\,\mu\text{m}^2$ ($140,254.93\,\mu\text{m}^2$ / $45.72\%$ sequential; $166,539.39\,\mu\text{m}^2$ combinational)
 - **Clock Tree Synthesis (`36-openroad-cts`):** 2 clock nets (`clk` -> 10 SRAMs, `clk_regs` -> 2,863 FFs), root buffer `sg13cmos5l_buf_16`, H-tree topology (`239` buffers inserted)
 - **Baseline Routed Wirelength (`45-openroad-detailedrouting`):** $1,672,559\,\mu\text{m}$ (`Metal2`: $533,673\,\mu\text{m}$, `Metal3`: $940,533\,\mu\text{m}$, `Metal4`: $198,352\,\mu\text{m}$, `198,875` vias)
-- **IR Drop (`57-openroad-irdropreport`):** Average $35.7\,\mu\text{V}$ / Worst $298\,\mu\text{V}$ (`VPWR`), Average $34.4\,\mu\text{V}$ / Worst $263\,\mu\text{V}$ (`VGND`)
+- **IR Drop:** IRDropReport disabled (`OpenROAD.IRDropReport: null`) — PSM cannot trace through hard SRAM macros on a single-layer Metal4 PDN (PSM-0043/PSM-0069). Baseline IR drop (run `46161641977`): Average $35.7\,\mu\text{V}$ / Worst $298\,\mu\text{V}$ (`VPWR`), Average $34.4\,\mu\text{V}$ / Worst $263\,\mu\text{V}$ (`VGND`)
 
 ---
 
@@ -33,4 +33,8 @@
 - **Clock Period Constraint:** $20.0\,\text{ns}$ ($50.0\,\text{MHz}$)
 - **Pre-PNR Setup Slack (`12-openroad-staprepnr`, `nom_slow_1p08V_125C`):** $+5.077\,\text{ns}$ (`MET`, `WNS = 0.0`)
 - **Post-PNR Setup & Hold WNS (`56-openroad-stapostpnr`, fast/typ/slow):** `timing__setup__wns = 0`, `timing__hold__wns = 0` (`0` setup/hold violations)
-- **Baseline Failure Fixed by Config Patch:** Run `46161641977` had `51` DRT shorts (`sram_1/2/6/7`), `1` antenna violation, and a `4`-net LVS mismatch (`26,228` vs `26,232` nets) due to missing `ROUTING_OBSTRUCTIONS` and top-row stdcells above `sram_5..9`. See [`pd_fix.md`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/pd_fix.md) for full geometry details.
+- **Latest Run Status (run `47972773408` @ `857cc9b`):** ✅ All precheck, DRC, LVS, and viewer jobs **PASSED**. `0` DRT violations, `0` LVS errors, `30,111` nets matched clean.
+- **PDN Configuration:** Single-layer vertical Metal4 stripes only (no horizontal straps). SRAM power connected via `ExtendPowerStripes` (vertical M4 stripe-to-pin overlap). `ERROR_ON_PDN_VIOLATIONS = 0`, `IRDropReport` disabled.
+- **Previous Failures & Fixes:**
+  - Run `46161641977`: `51` DRT shorts + `4`-net LVS mismatch — fixed by adding `ROUTING_OBSTRUCTIONS` and moving `sram_5..9` to `y = 574.56`. See [`pd_fix.md`](pd_fix.md).
+  - Run `47878916181`: `1`-net LVS mismatch (`30,112` vs `30,111`) — caused by horizontal M4 bus bars in `odb_stripes.py` shorting across signal routing in the SRAM channel. Fixed by removing bus bars (`857cc9b`).

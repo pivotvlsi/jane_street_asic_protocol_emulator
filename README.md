@@ -23,7 +23,7 @@ python verif/run_mutations.py
 
 ## Physical Design Status (IHP 130 nm CMOS5L)
 
-Baseline run `46161641977` (captured in [`physical_design/`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/physical_design)) closed timing cleanly across all corners (`timing__setup__wns = 0`, `timing__hold__wns = 0` at `50 MHz`, `19,454` synthesized instances = `10` SRAMs + `19,444` stdcells, `306,794 um²` stdcell area + `281,271 um²` SRAM area, worst IR drop `298 uV`), while flagging `51` DRT shorts and a `4`-net LVS mismatch inside `sram_1/2/6/7` because `ROUTING_OBSTRUCTIONS` were unset and `1,105` stdcells sat above `sram_5..9`. [`src/config.json`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/config.json) has now been patched (`sram_5..9` moved to `y = 574.56`, `FP_MACRO_VERTICAL_HALO: 14`, `GRT_MACRO_EXTENSION: 1`, `30` pin-safe `ROUTING_OBSTRUCTIONS` on `Metal2/3/4`) and awaits GDS CI re-run for clean DRC/LVS signoff.
+✅ **GDS CI PASSED** — run [`47972773408`](https://github.com/pivotvlsi/jane_street_asic_protocol_emulator/actions/runs/47972773408) (`857cc9b`, 2026-12-08). All precheck, DRC, LVS, and viewer jobs green. `0` DRT violations, `0` LVS errors, `30,111` nets matched clean. Timing closed across all corners (`timing__setup__wns = 0`, `timing__hold__wns = 0` at `50 MHz`). `19,454` synthesized instances (`10` SRAMs + `19,444` stdcells), `306,794 um²` stdcell area + `281,271 um²` SRAM area. See [`GDS_SPEC.md`](GDS_SPEC.md) for full physical design details.
 
 ## Documentation Navigation
 1. **[Master Feature Specification](features.md)**

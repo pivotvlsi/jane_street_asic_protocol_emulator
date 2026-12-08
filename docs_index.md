@@ -46,7 +46,7 @@ Organised reference for the v2-sram-10core 10-core protocol emulator ASIC.
 | Document | Description |
 |----------|-------------|
 | [GDS_SPEC.md](GDS_SPEC.md) | GDS physical design and silicon implementation spec — floorplan, macros, routing, IR drop |
-| [pd_fix.md](pd_fix.md) | Root cause analysis of DRT/LVS failures from CI run 46161641977 and the config.json patch |
+| [pd_fix.md](pd_fix.md) | Root cause analysis of all PD failures: DRT/LVS from run 46161641977 (config patch) and bus bar LVS regression from run 47878916181 (removed in 857cc9b) |
 
 ## Project
 

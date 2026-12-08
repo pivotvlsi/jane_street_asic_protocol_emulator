@@ -1,4 +1,4 @@
-# DRT & LVS Failure Root Cause Analysis & Config Patch (`v2-sram-10core`)
+# Physical Design Failure Root Cause Analysis & Fixes (`v2-sram-10core`)
 
 ## 1. Failure Summary (CI Run `46161641977` @ `8b790cb`)
 
@@ -33,3 +33,24 @@
 3. **Pin-Safe `"ROUTING_OBSTRUCTIONS"` (`30` rects across `sram_0..9`):**
    - **`Metal2`:** Blocked across each macro body except a **`1.0 um` inset clear band** past the `0.26 um` `Metal2` pin face (`[3.78, 121.30]` for `sram_0..4` `FS`; `[575.82, 693.34]` for `sram_5..9` `N`).
    - **`Metal3` & `Metal4`:** Blocked across the full `236.80 x 118.78 um` macro footprints (`ExtendPowerStripes` draws ODB `SPECIALNETS` stripes directly regardless of routing blockages, and `46-odb-removeroutingobstructions` cleans up blockages after `DRT`).
+
+---
+
+## 4. Bus Bar LVS Regression & Fix (CI Run `47878916181` → `47972773408`)
+
+| Metric | Run `47878916181` (failed) | Run `47972773408` (fixed) |
+|---|---|---|
+| Netgen LVS | **FAIL** — `30,112` vs `30,111` nets (`1` extra net in layout) | ✅ **PASS** — `30,111` nets matched clean |
+| Antenna check | `4` pin + `4` net violations | ✅ PASS |
+| DRT violations | `0` | `0` |
+| Precheck | skipped (LVS fail) | ✅ all 10 checks PASS |
+
+**Root Cause:** Commit `a9854c1` added horizontal Metal4 bus bars in `odb_stripes.py` (lines 735-784) to bridge unstriped SRAM power columns for PSM connectivity analysis. Each bus bar spanned the full SRAM width (~200 µm) on Metal4 at the SRAM's channel-facing edge, extending into the routing channel where signal wires also run on Metal4. The layout extractor saw these as shorts between VPWR/VGND and signal nets, creating 1 extra net.
+
+**Fix (commit `857cc9b`):** Removed the bus bar code entirely. The vertical Metal4 stripes already connect SRAM VDD!/VSS!/VDDARRAY! pins through direct overlap — the bus bars only aided PSM tracing, and IRDropReport is disabled (`OpenROAD.IRDropReport: null`) since PSM cannot trace through hard SRAM macros on a single-layer M4 PDN (PSM-0043/PSM-0069).
+
+---
+
+## 5. Current Status
+
+✅ **All CI green** as of run [`47972773408`](https://github.com/pivotvlsi/jane_street_asic_protocol_emulator/actions/runs/47972773408) (`857cc9b`, 2026-12-08). GDS, precheck, and viewer jobs all passed.
