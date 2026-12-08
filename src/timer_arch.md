@@ -1,6 +1,6 @@
 # Architecture and Understanding of `timer.v`
 
-[`timer.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/timer.v) implements a per-core **16-bit countdown timer** (`10` instances, one inside each `core_gen[k]` block of [`tt_um_protocol_emulator.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/tt_um_protocol_emulator.v)). It is exposed through two 8-bit MMIO addresses: `TIMER_L` (`0x7`) and `TIMER_H` (`0x8`).
+[`timer.v`](timer.v) implements a per-core **16-bit countdown timer** (`10` instances, one inside each `core_gen[k]` block of [`tt_um_protocol_emulator.v`](tt_um_protocol_emulator.v)). It is exposed through two 8-bit MMIO addresses: `TIMER_L` (`0x7`) and `TIMER_H` (`0x8`).
 
 ---
 
@@ -21,4 +21,4 @@ For delays longer than 255 clock cycles:
 While `running && count > 0`, `count` decrements by 1 every clock cycle (`clk`) and clears `running <= 0` when `count == 0`.
 * **`rdata_l`:** Returns `count[7:0]`.
 * **`is_zero`:** High iff `count == 16'd0`.
-* **Zero-Jitter Wait:** In [`tt_um_protocol_emulator.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/tt_um_protocol_emulator.v#L252), executing `LOAD TIMER_L` asserts `mem_stall_k` whenever `!timer_zero`, freezing the requesting core's pipeline until `count == 0`.
+* **Zero-Jitter Wait:** In [`tt_um_protocol_emulator.v`](tt_um_protocol_emulator.v#L252), executing `LOAD TIMER_L` asserts `mem_stall_k` whenever `!timer_zero`, freezing the requesting core's pipeline until `count == 0`.

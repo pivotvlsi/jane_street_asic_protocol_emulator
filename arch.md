@@ -1,8 +1,8 @@
 # Protocol Emulator Architecture (`v2-sram-10core`)
 
-This diagram illustrates the **10-Core Pipelined SRAM Protocol Emulator** ([`src/tt_um_protocol_emulator.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/tt_um_protocol_emulator.v)) mapped to the Tiny Tapeout `8x4` tile interface on **IHP 130 nm CMOS5L (`ihp-sg13cmos5l`)**.
+This diagram illustrates the **10-Core Pipelined SRAM Protocol Emulator** ([`src/tt_um_protocol_emulator.v`](src/tt_um_protocol_emulator.v)) mapped to the Tiny Tapeout `8x4` tile interface on **IHP 130 nm CMOS5L (`ihp-sg13cmos5l`)**.
 
-The ASIC instantiates **10 independent 2-stage (`IF -> EX`) accumulator cores (`Core 0..9`)**, each paired with a hard **`256 x 16` IHP SRAM macro (`RM_IHPSG13_1P_256x16_c2_bm_bist`)**, dedicated 8-byte RX and TX FIFOs, and a 16-bit countdown timer. An SPI Mode 0 loader configures SRAMs, FIFOs, and CRC parameters, while [`dvitantri_shodhana.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/dvitantri_shodhana.v) provides per-core halt/resume and live register readout.
+The ASIC instantiates **10 independent 2-stage (`IF -> EX`) accumulator cores (`Core 0..9`)**, each paired with a hard **`256 x 16` IHP SRAM macro (`RM_IHPSG13_1P_256x16_c2_bm_bist`)**, dedicated 8-byte RX and TX FIFOs, and a 16-bit countdown timer. An SPI Mode 0 loader configures SRAMs, FIFOs, and CRC parameters, while [`dvitantri_shodhana.v`](src/dvitantri_shodhana.v) provides per-core halt/resume and live register readout.
 
 ```text
                                +-----------------------------+

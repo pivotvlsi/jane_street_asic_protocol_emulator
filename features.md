@@ -6,7 +6,7 @@ Designed and developed by **[PivotVLSI](https://pivotvlsi.in/)** for the **Jane 
 
 ## 1. Executive Summary & Core Architectural Highlights
 
-The **10-Core Pipelined SRAM Protocol Emulator** ([`src/tt_um_protocol_emulator.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/tt_um_protocol_emulator.v)) replaces fixed-function UART/SPI/I2C macros with **10 independent 2-stage (`IF -> EX`) 8-bit accumulator cores (`Core 0`–`Core 9`)** backed by **10 hard `256 x 16` SRAM macros (`RM_IHPSG13_1P_256x16_c2_bm_bist`)**, hardware-stalled shared pipeline registers, hot-swappable SPI firmware loading, a universal 32-bit CRC engine, and a 10-core two-wire debugger.
+The **10-Core Pipelined SRAM Protocol Emulator** ([`src/tt_um_protocol_emulator.v`](src/tt_um_protocol_emulator.v)) replaces fixed-function UART/SPI/I2C macros with **10 independent 2-stage (`IF -> EX`) 8-bit accumulator cores (`Core 0`–`Core 9`)** backed by **10 hard `256 x 16` SRAM macros (`RM_IHPSG13_1P_256x16_c2_bm_bist`)**, hardware-stalled shared pipeline registers, hot-swappable SPI firmware loading, a universal 32-bit CRC engine, and a 10-core two-wire debugger.
 
 ### Key Hardware Specifications
 - **Processing Cores:** **10 independent cores (`Core 0..9`)** executing 16-bit instructions (`1 cycle/inst`, `2 cycles` on taken branches).
@@ -27,11 +27,11 @@ The **10-Core Pipelined SRAM Protocol Emulator** ([`src/tt_um_protocol_emulator.
 
 | Component / Suite | Topology / Scope | Verification Target | Status |
 | :--- | :--- | :--- | :--- |
-| **Simultaneous 10-Core Multi-Protocol** | Cores 0–5 (`uio[3:0]`) + Cores 6–9 (`uio[7:4]`): SPI Master, UART TX/RX, Manchester TX, Async RX, Hardware Timer, CRC-32, Shared Regs, Two-Wire Debug | [`verif/tb_10core_simultaneous.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/verif/tb_10core_simultaneous.v) | **PASS** |
-| **Upper-Core (6–9) Edge Cases** | FIFO isolation, invalid SPI core ID (`>9`) rejection, `uio[3:0]` vs `uio[7:4]` isolation, `Core 9 > ... > Core 0` priority, TX FIFO overrun flag (`FLAGS[6]`), dynamic CRC-16-CCITT preload | [`verif/tb_upper_cores_edge_cases.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/verif/tb_upper_cores_edge_cases.v) | **PASS** |
-| **Differential Golden Model** | `10,000` randomized cycles (`20` seeds × `500` cycles) comparing `cpu_core` + `fifo` + `timer` vs Python `GoldenCoreV2` | [`verif/golden_model.py`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/verif/golden_model.py) | **PASS** (`0` mismatches) |
-| **RTL Mutation Campaign** | 10 injected faults (FIFO guards/flags, ALU carry/zero/sub/shifts, `JMPNZ`, `mem_stall`) | [`verif/run_mutations.py`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/verif/run_mutations.py) | **PASS** (`10/10` killed) |
-| **Formal Invariants (SVA / SymbiYosys)** | `fifo` depth/empty/full & no-overflow/underflow invariants + `dvitantri_shodhana` pin contention / debug isolation | [`formal/protocol_emulator.sby`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/formal/protocol_emulator.sby)<br>[`formal/formal_protocol_emulator.sv`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/formal/formal_protocol_emulator.sv) | **Configured** |
+| **Simultaneous 10-Core Multi-Protocol** | Cores 0–5 (`uio[3:0]`) + Cores 6–9 (`uio[7:4]`): SPI Master, UART TX/RX, Manchester TX, Async RX, Hardware Timer, CRC-32, Shared Regs, Two-Wire Debug | [`verif/tb_10core_simultaneous.v`](verif/tb_10core_simultaneous.v) | **PASS** |
+| **Upper-Core (6–9) Edge Cases** | FIFO isolation, invalid SPI core ID (`>9`) rejection, `uio[3:0]` vs `uio[7:4]` isolation, `Core 9 > ... > Core 0` priority, TX FIFO overrun flag (`FLAGS[6]`), dynamic CRC-16-CCITT preload | [`verif/tb_upper_cores_edge_cases.v`](verif/tb_upper_cores_edge_cases.v) | **PASS** |
+| **Differential Golden Model** | `10,000` randomized cycles (`20` seeds × `500` cycles) comparing `cpu_core` + `fifo` + `timer` vs Python `GoldenCoreV2` | [`verif/golden_model.py`](verif/golden_model.py) | **PASS** (`0` mismatches) |
+| **RTL Mutation Campaign** | 10 injected faults (FIFO guards/flags, ALU carry/zero/sub/shifts, `JMPNZ`, `mem_stall`) | [`verif/run_mutations.py`](verif/run_mutations.py) | **PASS** (`10/10` killed) |
+| **Formal Invariants (SVA / SymbiYosys)** | `fifo` depth/empty/full & no-overflow/underflow invariants + `dvitantri_shodhana` pin contention / debug isolation | [`formal/protocol_emulator.sby`](formal/protocol_emulator.sby)<br>[`formal/formal_protocol_emulator.sv`](formal/formal_protocol_emulator.sv) | **Configured** |
 | **Protocol Firmware Library (`protocols/`)** | 34 `.asm` routines covering UART, SPI Modes 0–3, I2C (7/10-bit, arb), Ethernet 10BASE-T, USB 1.1 LS, Manchester, CAN, SWD, JTAG | `protocols/*/*.asm` | **34/34 Assemble (v2 16-bit)** |
 
 ---

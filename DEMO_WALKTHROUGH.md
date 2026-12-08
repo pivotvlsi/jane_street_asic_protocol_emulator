@@ -42,11 +42,11 @@ pytest formal/test_formal_cocotb.py
 
 The Tiny Tapeout carrier board pairs an RP2040 / Raspberry Pi Pico with the ASIC pins (`ui_in[3:0]`, `uo_out[7,1,0]`, `uio[7:0]`):
 
-1. Deploy [`bridge/bridge_pico.py`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/bridge/bridge_pico.py) to the Pico MicroPython filesystem as `main.py`.
+1. Deploy [`bridge/bridge_pico.py`](bridge/bridge_pico.py) to the Pico MicroPython filesystem as `main.py`.
 2. Connect over USB CDC serial (115200 baud) to run live debug commands (`PING`, `HALT`, `READ_CORE <id>`, `RESUME`) over the two-wire debug frame (`ui_in[3]`, `ui_in[2]`, `uo_out[7]`).
 
 ---
 
 ## 4. Physical Design Artifact Inspection
 
-CI layout logs and extracted views from run `46161641977` can be inspected under `physical_design/runs/wokwi/` (gitignored local download).
+CI layout logs and extracted views from the latest passing run [`47972773408`](https://github.com/pivotvlsi/jane_street_asic_protocol_emulator/actions/runs/47972773408) can be downloaded from GitHub Actions artifacts. All precheck, DRC, and LVS checks pass clean.

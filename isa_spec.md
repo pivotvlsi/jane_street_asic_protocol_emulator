@@ -1,6 +1,6 @@
 # Protocol Emulator ISA Specification (`v2-sram-10core`)
 
-The **v2 SRAM** ISA uses a fixed-width **16-bit unified instruction format** stored in ten dedicated `256 x 16` synchronous SRAM macros (`512 Bytes` per core, `5,120 Bytes` total across Cores 0–9), executed by a **2-stage `IF -> EX` pipelined 8-bit accumulator CPU** ([`src/cpu_core.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/cpu_core.v)).
+The **v2 SRAM** ISA uses a fixed-width **16-bit unified instruction format** stored in ten dedicated `256 x 16` synchronous SRAM macros (`512 Bytes` per core, `5,120 Bytes` total across Cores 0–9), executed by a **2-stage `IF -> EX` pipelined 8-bit accumulator CPU** ([`src/cpu_core.v`](src/cpu_core.v)).
 
 ---
 
@@ -39,7 +39,7 @@ Every data register is **8 bits wide** (pin registers expose 4 physical pins per
 | `0xA` | **`SHARED_1`** | R / W | Global shared pipeline register 1. **Stalls read if `!shared_valid[1]`; reading clears valid bit.** |
 | `0xB` | **`SHARED_2`** | R / W | Global shared pipeline register 2. **Stalls read if `!shared_valid[2]`; reading clears valid bit.** |
 | `0xC` | **`SHARED_3`** | R / W | Global shared pipeline register 3. **Stalls read if `!shared_valid[3]`; reading clears valid bit.** |
-| `0xD` | **`CRC_DATA`** | R / W | **Write:** Feeds `ACC` into [`sarvatrika_chakriya_punaravritti`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/sarvatrika_chakriya_punaravritti.v).<br>**Read:** Immediately returns selected remainder byte `crc_result_byte` (non-stalling). |
+| `0xD` | **`CRC_DATA`** | R / W | **Write:** Feeds `ACC` into [`sarvatrika_chakriya_punaravritti`](src/sarvatrika_chakriya_punaravritti.v).<br>**Read:** Immediately returns selected remainder byte `crc_result_byte` (non-stalling). |
 | `0xE` | **`CRC_CTRL` / `SHARED_5`** | R / W | **Write:** `ACC[1:0]` selects CRC output slice `0..3`; `ACC[2]=1` re-seeds CRC (also updates `shared_reg[5]`).<br>**Read:** Returns `shared_reg[5]` (stalls if `!shared_valid[5]`). |
 | `0xF` | **`PIN_DIR`** | R / W | **Write:** Sets per-core 4-bit direction mask `pin_dir[3:0] <= ACC[3:0]` (`1`=output, `0`=input).<br>**Read:** Returns `{pin_state[3:0], pin_dir[3:0]}`. |
 

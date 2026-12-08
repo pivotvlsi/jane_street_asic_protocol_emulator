@@ -23,6 +23,6 @@ To eliminate sampling jitter and decouple bit-time tracking from deserialization
 ---
 
 ## v2 Pipeline Timing Analysis
-In the **2-stage (`IF -> EX`) unified 16-bit SRAM pipeline** ([`src/cpu_core.v`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/src/cpu_core.v)):
+In the **2-stage (`IF -> EX`) unified 16-bit SRAM pipeline** ([`src/cpu_core.v`](../../src/cpu_core.v)):
 - Every non-branching instruction (`LOAD`, `STORE`, `LOADIB`, `AND`, `SHL`, `SHR`, `ADD`, `SUB`) executes in **1 clock cycle** (branches take **2 cycles** due to the 1-cycle SRAM fetch bubble `flush_ex`).
-- Because `LOAD` and `STORE` each take 1 cycle (rather than 3 cycles in legacy multicycle FSMs), the Processor loop finishes all masking, shifting, accumulation, and counter updates well within one UART bit interval at 50 MHz. All UART `.asm` files assemble cleanly with [`verif/dasha_kendra_pariksha.py`](file:///c:/Users/rnish/vscode/Pasupathi/pivotvlsi/jane_street_workshop/verif/dasha_kendra_pariksha.py).
+- Because `LOAD` and `STORE` each take 1 cycle (rather than 3 cycles in legacy multicycle FSMs), the Processor loop finishes all masking, shifting, accumulation, and counter updates well within one UART bit interval at 50 MHz. All UART `.asm` files assemble cleanly with [`verif/dasha_kendra_pariksha.py`](../../verif/dasha_kendra_pariksha.py).
