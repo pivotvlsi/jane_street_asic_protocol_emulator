@@ -15,7 +15,7 @@
   - **Bottom row (`FS`, $y = 3.78\,\mu\text{m}$):** `sram_0` .. `sram_4` (`x = 206.40, 521.28, 836.16, 1151.04, 1465.92`)
   - **Top row (`N`, $y = 574.56\,\mu\text{m}$):** `sram_5` .. `sram_9` (`x = 206.40, 521.28, 836.16, 1151.04, 1465.92`, `FP_MACRO_VERTICAL_HALO = 14`, leaving 0 stdcell rows above the top row)
   - **Routing Blockages:** `30` `ROUTING_OBSTRUCTIONS` rects (`Metal2` inset `1.0 um` clear of `Metal2` signal pin faces; `Metal3`/`Metal4` full macro body) + `GRT_MACRO_EXTENSION = 1`, `GRT_ANTENNA_REPAIR_ITERS = 5`, `GRT_ANTENNA_REPAIR_MARGIN = 15`
-- **Target Density / Margins:** `PL_TARGET_DENSITY_PCT = 44`, `GPL/DPL_CELL_PADDING = 1`, `GRT_ADJUSTMENT = 0.15`, `GRT_ALLOW_CONGESTION = 0`, `LEFT/RIGHT_MARGIN_MULT = 6`, `TOP/BOTTOM_MARGIN_MULT = 1`
+- **Target Density / Margins:** `PL_TARGET_DENSITY_PCT = 48` (timing-driven GP up to `0.5076`; `48.9%` floorplan effective utilization, `40.568%` global placement utilization), `GPL/DPL_CELL_PADDING = 1`, `GRT_ADJUSTMENT = 0.15`, `GRT_ALLOW_CONGESTION = 0`, `LEFT/RIGHT_MARGIN_MULT = 6`, `TOP/BOTTOM_MARGIN_MULT = 1`
 
 ---
 
