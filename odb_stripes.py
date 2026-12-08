@@ -732,55 +732,6 @@ def extend(reader, layer, sram_layer, clearance_um, stack_pitch, pin_face_margin
                                     odb.dbSBox_create(swire, via, cx, y, "STRIPE")
                                 stacks += 1
             print(f"[INFO] {net_name}: {stacks} via stacks from the {layer} stripes down to the SRAM {sram_layer} columns")
-        # ---- Bridge unstriped SRAM power columns to the stripe network.
-        # PSM cannot see the SRAM's internal power mesh, so pin columns
-        # without a full-height tile stripe appear disconnected (PSM-0038/
-        # 0039).  A horizontal Metal4 bus bar at each SRAM's channel-facing
-        # edge links every power column to the full-height stripes.
-        सेतु_संख्या = 0
-        सेतु_चौड़ाई = int(2.1 * dbu)
-        किनारा_अतिव्याप्ति = int(0.2 * dbu)
-        सहिष्णुता = int(0.05 * dbu)
-        for inst in block.getInsts():
-            master = inst.getMaster()
-            if not (master.isBlock() and is_sram(master)):
-                continue
-            स्तम्भाः = sram_alloc[inst.getName()][net_name]
-            if not स्तम्भाः:
-                continue
-            ib = inst.getBBox()
-            ox = ib.xMin()
-            सर्वे_स्तम्भाः = []
-            for pin_name in SRAM_PINS[net_name]:
-                mterm = master.findMTerm(pin_name)
-                if mterm is None:
-                    continue
-                for mpin in mterm.getMPins():
-                    for box in mpin.getGeometry():
-                        if box.getTechLayer().getName() != sram_layer:
-                            continue
-                        सर्वे_स्तम्भाः.append((ox + box.xMin(), ox + box.xMax()))
-            if not सर्वे_स्तम्भाः:
-                continue
-            अयुक्ताः = [c for c in सर्वे_स्तम्भाः
-                        if not any(abs(c[0] - s[0]) <= सहिष्णुता and abs(c[1] - s[1]) <= सहिष्णुता for s in स्तम्भाः)]
-            if not अयुक्ताः:
-                continue
-            # FS (MX): signal pins at bottom → bridge at top (yMax, channel)
-            # N (R0): signal pins at top → bridge at bottom (yMin, channel)
-            if inst.getOrient() == "MX":
-                by0 = ib.yMax() - किनारा_अतिव्याप्ति
-                by1 = ib.yMax() + सेतु_चौड़ाई
-            else:
-                by0 = ib.yMin() - सेतु_चौड़ाई
-                by1 = ib.yMin() + किनारा_अतिव्याप्ति
-            bx0 = min(c[0] for c in सर्वे_स्तम्भाः)
-            bx1 = max(c[1] for c in सर्वे_स्तम्भाः)
-            odb.dbSBox_create(swire, m, bx0, by0, bx1, by1, "STRIPE")
-            सेतु_संख्या += 1
-        if सेतु_संख्या:
-            print(f"[INFO] {net_name}: {सेतु_संख्या} horizontal bus bars bridge unstriped SRAM columns to the stripe network")
-
         tidy(net_name, swire, bpin, rails)
 
 
