@@ -4,7 +4,14 @@ An entry for the **Jane Street Hardware Challenge / ASIC Protocol Emulator Compe
 
 ## Project Overview
 
+**A 10-core, SRAM-programmable, concurrent protocol execution engine.**
+
 Instead of fixed-function hardware UART/SPI/I2C blocks, this ASIC integrates **10 independent 2-stage (`IF -> EX`) 8-bit accumulator cores (`Core 0`–`Core 9`)**, each paired with a hard **`256 x 16` IHP SRAM macro (`RM_IHPSG13_1P_256x16_c2_bm_bist`)** dynamically programmed over an **SPI Mode 0** host bus (`0x00..0x09`). Two isolated 4-bit bidirectional I/O clusters (`uio[3:0]` for Cores 0–5, `uio[7:4]` for Cores 6–9), shared inter-core handshake registers (`SHARED_0..3`), per-core 16-bit timers and 8-byte RX/TX FIFOs (`20` total), a **Universal CRC-32 engine** (`sarvatrika_chakriya_punaravritti`), and a **10-core Two-Wire Debugger** (`dvitantri_shodhana`) enable simultaneous multi-protocol software-defined emulation.
+
+### Three Core Demonstrations
+1. **Ten cores executing independently:** Each core (`Core 0`–`Core 9`) has its own `256 x 16` instruction SRAM, 16-bit timer, and 8-byte RX/TX FIFOs, executing concurrently at 50 MHz (`verif/tb_10core_simultaneous.v`).
+2. **Multiple protocols operating simultaneously:** Isolated 4-bit pin clusters (`uio[3:0]` and `uio[7:4]`) and `SHARED_0..3` pipelines run multiple protocols in parallel without bus contention (`verif/dasha_kendra_pariksha.py`, 10/10 suites).
+3. **Protocol switching via firmware without changing hardware:** Reprogramming any core's `256 x 16` SRAM over SPI (`0x00..0x09`) swaps the active protocol on the same silicon without resynthesis.
 
 ## Key Features
 * **10-Core Pipelined SRAM Cluster:** `10` cores × `256 x 16` SRAM (`5,120 Bytes` of instruction memory), executing 1 instruction/cycle (2 cycles on taken branches).
@@ -70,4 +77,16 @@ Beyond unit, differential (`20` seeds × `500` cycles), mutation (`10/10` killed
 9. **[Judge Walkthrough & Demo](DEMO_WALKTHROUGH.md)**
 
 ---
+## Protocol Support Tiers
+To distinguish verification depth across supported protocols:
+
+| Tier | Protocols / Coverage | Evidence |
+| --- | --- | --- |
+| **RTL / Cocotb-Verified** | UART, SPI, I2C, CAN, Debugger, Multi-core FIFO/Timer/CRC | `test/test_cocotb_protocols.py`, `formal/tb_formal_assertions.v` |
+| **10-Core Simulation-Tested** | UART, SPI, I2C, CAN, SWD, JTAG, Manchester, Ethernet, 1-Wire, PS/2, MIDI, WS2812, Servo, IR, LIN, HDLC, DShot, USB LS + CRC | `verif/dasha_kendra_pariksha.py` (10/10 suites) |
+| **Firmware-Assembled** | All 34 `.asm` protocol programs in `protocols/` | `द्वितीय_संस्करण_संयोजक` assembler in `verif/dasha_kendra_pariksha.py` |
+| **Externally Validated** | Hardware RP2040/Tiny Tapeout host bridge (`bridge/bridge_pico.py`, updated to 10-core v2) | Pending live silicon bring-up after Tiny Tapeout fabrication |
+
+---
+
 *Built by [PivotVLSI](https://pivotvlsi.in/)*

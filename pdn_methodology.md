@@ -27,6 +27,8 @@ The step is registered by [`librelane_plugin_sram_pdn.py`](librelane_plugin_sram
 }
 ```
 
+> **IR-Drop Note:** `OpenROAD.IRDropReport` is disabled (`null`) because OpenROAD PSM cannot trace power through hard SRAM macros on a single-layer Metal4 PDN (`PSM-0043`/`PSM-0069`). Baseline pre-obstruction IR-drop measurements (run `46161641977`) were **298 µV** worst-case `VPWR` (35.7 µV avg) and **263 µV** worst-case `VGND` (34.4 µV avg).
+
 This inserts `ExtendPowerStripes` right after `GeneratePDN` in the flow, before global routing.
 
 ---

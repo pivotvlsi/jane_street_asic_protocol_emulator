@@ -6,7 +6,7 @@
 
 ## 1. Key Capabilities
 
-- **Any polynomial** up to 32 bits wide (CRC-5, CRC-7, CRC-8, CRC-12, CRC-16, CRC-32, etc.)
+- **Any polynomial** up to 31 bits wide (`vistara_panjika` is `reg [4:0]`, supporting `1..31` bits — e.g., CRC-5, CRC-7, CRC-8, CRC-12, CRC-16, CRC-24; the internal datapath is `[31:0]`-wide)
 - **Configurable** initial seed, XOR-out mask, input/output bit reflection
 - **Two-stage pipelined** LFSR: processes one full byte (8 bits) every 2 clock cycles
 - **SPI-preloaded** configuration registers — the host sets up the CRC parameters before core execution begins

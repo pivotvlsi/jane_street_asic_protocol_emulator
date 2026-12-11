@@ -109,7 +109,7 @@ module tt_um_protocol_emulator (
         crc_feed_data = 8'h00;
         crc_ctrl_we   = 1'b0;
         crc_ctrl_data = 8'h00;
-        for (idx = 9; idx >= 0; idx = idx - 1) begin
+        for (idx = 0; idx < 10; idx = idx + 1) begin
             if (core_mem_we[idx] && core_mem_addr[idx] == 4'hD) begin
                 crc_feed_we   = 1'b1;
                 crc_feed_data = core_mem_wdata[idx];
@@ -267,7 +267,7 @@ module tt_um_protocol_emulator (
 
             cpu_core core (
                 .clk(clk), .rst_n(rst_n_k), .run(core_run),
-                .shodhana_virama(dbg_halt[k]),
+                .shodhana_virama(dbg_halt[k] || sram_wr),
                 .pin_state((k < 6) ? uio_in[3:0] : uio_in[7:4]),
                 .pin_out(core_pin_out[k]),
                 .pin_dir(core_pin_dir[k]),

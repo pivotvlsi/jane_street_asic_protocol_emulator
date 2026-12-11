@@ -72,3 +72,10 @@ Accumulates 8 decoded bits from `SHARED_2` into `R2` (LSB-first, using `SHR` + `
 ## Timing
 
 At 50 MHz (20 ns/cycle) with NOP-based half-bit pacing in `eth_cpu2_encoder.asm`, the 4 NOPs per half-bit alone take 80 ns, and including the `LOADI`/`STORE`/`JMP`/loop instructions each half-bit takes 6–13+ cycles (≥120 ns per half-bit, well **below** 10BASE-T's 10 Mbps Manchester requirement of 50 ns per half-bit / 20 MHz symbol rate). For true 10BASE-T compliance, the timer would need to pace half-bit boundaries to 50 ns each.
+
+---
+
+## End-to-End TX/RX & Full-Duplex Evidence
+
+- **Assembly & Simulation:** All 6 Ethernet firmware files (`eth_cpu0_tx_plus.asm`..`eth_cpu5_rx_deserializer.asm`) assemble cleanly under `द्वितीय_संस्करण_संयोजक` in `verif/dasha_kendra_pariksha.py`.
+- **Full-Duplex Capability:** Because TX (`eth_cpu0`–`eth_cpu2`) and RX (`eth_cpu3`–`eth_cpu5`) use separate cores, they can run simultaneously on isolated pin clusters (`uio[3:0]` for TX, `uio[7:4]` for RX) without pin contention. Note that full 10 Mbps wire-speed 10BASE-T compliance requires an external differential PHY/comparator and timer-paced 50 ns half-bit loops.

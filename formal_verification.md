@@ -18,6 +18,16 @@ Formal verification proves that hardware safety properties hold across all reach
   * [`formal/timer.sby`](formal/timer.sby) (depth `20`) — [`formal/formal_timer.sv`](formal/formal_timer.sv) (`timer`)
 * **Dynamic SVA / Cocotb Runners:** [`formal/tb_formal_assertions.v`](formal/tb_formal_assertions.v), [`formal/test_formal_cocotb.py`](formal/test_formal_cocotb.py), and full-chip Cocotb protocol suite [`test/test_cocotb_protocols.py`](test/test_cocotb_protocols.py)
 
+### 1.3 Proof & Assertion Execution Status
+| Target / Runner | Mode | Current Status |
+| --- | --- | --- |
+| `formal/tb_formal_assertions.v` | Dynamic SVA simulation (`iverilog`/`vvp` via `verif/dasha_kendra_pariksha.py`) | **PASS** (included in 10/10 passing suites) |
+| `formal/protocol_emulator.sby` | SymbiYosys (`smtbmc`, depth `32`) | **Configured** (`sby` not run in local/CI environment) |
+| `formal/cpu_core.sby` | SymbiYosys (`smtbmc`, depth `24`) | **Configured** (`sby` not run in local/CI environment) |
+| `formal/decoder.sby` | SymbiYosys (`smtbmc`, depth `4`) | **Configured** (`sby` not run in local/CI environment) |
+| `formal/fifo.sby` | SymbiYosys (`smtbmc`, depth `20`) | **Configured** (`sby` not run in local/CI environment) |
+| `formal/timer.sby` | SymbiYosys (`smtbmc`, depth `20`) | **Configured** (`sby` not run in local/CI environment) |
+
 ### 1.2 Verified Hardware Properties
 1. **FIFO Buffer (`src/fifo.v` via `protocol_emulator.sby` & `fifo.sby`):**
    * Mutual exclusion: `!(empty && full)`
