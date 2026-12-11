@@ -43,20 +43,20 @@ Every data register is **8 bits wide** (pin registers expose 4 physical pins per
 | `0xE` | **`CRC_CTRL` / `SHARED_5`** | R / W | **Write:** `ACC[1:0]` selects CRC output slice `0..3`; `ACC[2]=1` re-seeds CRC (also updates `shared_reg[5]`).<br>**Read:** Returns `shared_reg[5]` (stalls if `!shared_valid[5]`). |
 | `0xF` | **`PIN_DIR`** | R / W | **Write:** Sets per-core 4-bit direction mask `pin_dir[3:0] <= ACC[3:0]` (`1`=output, `0`=input).<br>**Read:** Returns `{pin_state[3:0], pin_dir[3:0]}`. |
 
-> **Shared-Register & CRC Write Arbitration:** Simultaneous multi-core writes to `SHARED_0..3` (`0x9..0xC`), `CRC_DATA` (`0xD`), or `CRC_CTRL` (`0xE`) resolve deterministically with fixed priority **Core 9 > Core 8 > ... > Core 0**.
+> **Shared-Register & CRC Write Arbitration:** Simultaneous multi-core writes to `SHARED_0..3` (`0x9..0xC`, and `shared_reg[5]` at `0xE`) resolve with fixed priority **Core 9 > Core 8 > ... > Core 0** (`c_idx = 0..9` non-blocking loop in [`src/tt_um_protocol_emulator.v`](src/tt_um_protocol_emulator.v)). Simultaneous writes to the CRC accelerator ports `CRC_DATA` (`0xD`) or `CRC_CTRL` (`0xE`) resolve with **Core 0 > Core 1 > ... > Core 9** priority (`idx = 9..0` blocking loop in [`src/tt_um_protocol_emulator.v`](src/tt_um_protocol_emulator.v)).
 
 ---
 
 ## 3. Universal Arbitrary CRC-32 Accelerator (`sarvatrika_chakriya_punaravritti`)
 
 * **Host Control Plane (`0x60`–`0x6E` over SPI):**
-  * `0x60`: Width `vistara_panjika[4:0]` (1–32 bits)
+  * `0x60`: Width `vistara_panjika[4:0]` (5-bit register, supporting `1–31` bits)
   * `0x61..0x64`: Polynomial `P[31:0]` (bytes 0–3)
   * `0x65..0x68`: Initial seed `I[31:0]` (bytes 0–3)
   * `0x69..0x6C`: XOR-out mask `X[31:0]` (bytes 0–3)
   * `0x6D`: Reflection flags (`bit 0 = RefIn`, `bit 1 = RefOut`)
   * `0x6E`: Software re-seed trigger
-* **CPU Data Plane:** `STORE CRC_DATA` (`0xD`) absorbs 1 byte per cycle into the 2-stage pipelined Galois LFSR; `STORE CRC_CTRL` (`0xE`) selects byte slice `0..3`; `LOAD CRC_DATA` (`0xD`) reads the reflected/XORed output byte.
+* **CPU Data Plane:** `STORE CRC_DATA` (`0xD`) absorbs 1 byte per cycle into the 4-cycle pipelined Galois LFSR (`pravishti_panjika` input register -> `madhyama_sthiti_panjika` bits 0–3 -> `chakriya_sthiti_panjika` bits 4–7 -> registered `nirgama_shesha_datta`); `STORE CRC_CTRL` (`0xE`) selects byte slice `0..3`; `LOAD CRC_DATA` (`0xD`) reads the reflected/XORed output byte.
 
 ---
 

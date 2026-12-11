@@ -46,22 +46,30 @@ Loaded byte-by-byte via the SPI preload interface before core execution:
 
 ## 4. Pipeline Architecture
 
-The CRC engine processes 8 input bits across two pipeline stages, each handling 4 bits of LFSR iteration:
+The CRC engine uses **3 pipeline register stages** followed by a **registered output stage** (**4 clock cycles total** from `pravishti_lekhana_sanketa` assertion to updated `nirgama_shesha_datta`), splitting the 8-bit LFSR update into two 4-bit combinational halves:
 
 ```text
-  Input byte ──► [Stage 0: register isolation]
-                        │
-                        ▼
-                 [Stage 1: LFSR bits 7..4]  ──► madhyama_sthiti_panjika (pipeline reg)
-                        │
-                        ▼
-                 [Stage 2: LFSR bits 3..0]  ──► chakriya_sthiti_panjika (CRC state)
-                        │
-                        ▼
-                 [XOR-out + optional reflect] ──► nirgama_shesha_datta (registered output)
+  Input byte (prayukta_nivesha)
+        │
+        ▼
+  [Stage 0] ──► pravishti_panjika / pravishti_vaidha_panjika (input isolation reg)
+        │
+        ▼  (LFSR bits 0..3: pravishti_panjika[7:4])
+  [Stage 1] ──► madhyama_sthiti_panjika / madhyama_datta_panjika / madhyama_vaidha_dhvaja
+        │
+        ▼  (LFSR bits 4..7: madhyama_datta_panjika[3:0])
+  [Stage 2] ──► chakriya_sthiti_panjika (32-bit CRC state reg)
+        │
+        ▼  (XOR-out + optional reflect + byte-select mux)
+  [Output]  ──► nirgama_shesha_datta (registered output byte)
 ```
 
-**Latency:** 2 cycles from `pravishti_lekhana_sanketa` assertion to CRC state update. The registered output adds 1 more cycle for the byte-select mux.
+1. **Stage 0 (`pravishti_panjika`, `pravishti_vaidha_panjika`):** Registers the optionally bit-reflected input byte (`prayukta_nivesha`) and write strobe (`pravishti_lekhana_sanketa`), isolating the CPU decode/store path from the LFSR combinational chain.
+2. **Stage 1 (`madhyama_sthiti_panjika`, `madhyama_datta_panjika`, `madhyama_vaidha_dhvaja`):** Computes the first 4 LFSR steps (`pravishti_panjika[7]` down to `pravishti_panjika[4]`) combinationally from `chakriya_sthiti_panjika` and latches the intermediate 32-bit state along with the remaining nibble `pravishti_panjika[3:0]`.
+3. **Stage 2 (`chakriya_sthiti_panjika`):** Computes the remaining 4 LFSR steps (`madhyama_datta_panjika[3]` down to `madhyama_datta_panjika[0]`) combinationally and updates the 32-bit CRC state register (or reloads `prarambhika_beeja_panjika` when `punahprarambha_svikarana` is asserted).
+4. **Registered Output (`nirgama_shesha_datta`):** Applies `utkrama_avarana_panjika` XOR-out, optional `pratibimba_nirgama_dhvaja` bit reflection, and the `nirgama_bhaga_sanketa` byte-slice mux combinationally, then registers the resulting byte on the clock edge.
+
+**Latency:** 3 cycles from `pravishti_lekhana_sanketa` assertion to `chakriya_sthiti_panjika` update (Stage 0 → Stage 1 → Stage 2), plus 1 cycle for the registered output `nirgama_shesha_datta` (**4 cycles total**).
 
 ### LFSR computation
 

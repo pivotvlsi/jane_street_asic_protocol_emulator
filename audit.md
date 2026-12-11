@@ -1,5 +1,7 @@
 # Environment Audit — v2-sram-10core (Deep Read)
 
+> **Status Update (2026-12-11, `main`):** Historical audit snapshot from 2026-12-02. All action items identified below have since been resolved: legacy `tests/`, `rtl/top.v`, and `debugger.pl` were removed; `GRT_ALLOW_CONGESTION` was set to `0`; `test/test_cocotb_protocols.py`, formal SVA proofs, and the 10-core `verif/` suite were completed and verified; GDS, DRC, LVS, and Tiny Tapeout precheck passed; and `v2-sram-10core` was merged into `main`.
+
 **Date:** 2026-12-02
 **Branch:** `v2-sram-10core` (up to date with `origin/v2-sram-10core`)
 **Latest commit:** `8b790cb` — fix(config,formal): restore 78um SRAM channels clear of IO pins and fix SVA nettype error

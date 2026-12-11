@@ -58,9 +58,9 @@ Pin 0 and Pin 1 are always complementary, providing a true differential signal.
 
 ## Timing
 
-- **Half-bit period:** `TIMER_L = 4` ticks (80 ns at 50 MHz).
-- **Full bit period:** 160 ns → ~6.25 Mbps.
-- **Adjustable:** Increase `TIMER_L` for lower bit rates (e.g., `TIMER_L = 25` for 10BASE-T 10 Mbps Manchester at 20 MHz symbol rate requiring 50 ns half-bits — 2.5 ticks, rounded to 3).
+- **Half-bit period:** `TIMER_L = 4` ticks (80 ns timer wait at 50 MHz) plus ~10 cycles/half-bit of pin-update, timer-setup/poll, and loop instruction overhead (more on the second half-bit due to `NEXT_BIT`/`BIT_LOOP` control flow).
+- **Full bit period:** ~280+ ns timer + instruction overhead (~3–3.5 Mbps actual throughput at 50 MHz; 160 ns / 6.25 Mbps would be the timer-only duration without loop overhead).
+- **Adjustable:** Increase `TIMER_L` for lower bit rates (e.g., `TIMER_L = 25` adds a 500 ns half-bit timer delay on top of the ~10 cycles/half-bit loop overhead, yielding <1 Mbps). Note that 10BASE-T 10 Mbps Manchester (20 MHz symbol rate, 50 ns half-bits = 2.5 cycles at 50 MHz) cannot be reached by this single-core timer loop because of the ~10 cycles/half-bit instruction overhead.
 
 ---
 

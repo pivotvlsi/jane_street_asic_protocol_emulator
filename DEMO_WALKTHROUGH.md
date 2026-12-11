@@ -12,23 +12,31 @@ Ensure `python3` and Icarus Verilog (`iverilog`, `vvp`) are installed, then run 
 
 ```bash
 python regress/run_regression.py
+python verif/dasha_kendra_pariksha.py
 python verif/golden_model.py --seeds 20
 python verif/run_mutations.py
+pytest test/test_cocotb_protocols.py
 ```
 
 **Expected Summary:**
-* `regress/run_regression.py`: **9 PASSED, 0 FAILED** (RTL & floorplan checks, SDC constraint check, `10CORE_SIMULTANEOUS_PASS`, `UPPER_4_CORES_EDGE_CASES_PASS`)
+* `regress/run_regression.py`: **9 PASSED, 0 FAILED** (6 RTL source checks, `src/config.json` floorplan obstruction check, `src/custom.sdc` constraint check, and `verif/dasha_kendra_pariksha.py` **10/10** full-chip + formal assertion suites)
+* `verif/dasha_kendra_pariksha.py`: **10/10 suites PASSED** (9 `verif/tb_*.v` multi-protocol & edge-case testbenches + `formal/tb_formal_assertions.v`)
 * `verif/golden_model.py --seeds 20`: **20 seeds, 10000 cycle-accurate comparisons, 0 mismatches**
 * `verif/run_mutations.py`: **10/10 mutants killed (100%)**
+* `test/test_cocotb_protocols.py`: **5 Cocotb protocol tests** covering inter-core UART/shared-reg pipeline, `uio[3:0]` <-> `uio[7:4]` loopback, SPI-configured CRC-16/IBM, JTAG Test-Logic-Reset, and Manchester encoding
 
 ---
 
 ## 2. Formal SVA Verification
 
-Run SymbiYosys formal proofs (requires OSS CAD Suite `sby`):
+Run all 5 SymbiYosys formal targets in `formal/` (requires OSS CAD Suite `sby`):
 ```bash
 cd formal
 sby -f protocol_emulator.sby
+sby -f cpu_core.sby
+sby -f decoder.sby
+sby -f fifo.sby
+sby -f timer.sby
 ```
 
 Run Cocotb formal invariant tests (`formal/test_formal_cocotb.py`):
@@ -40,10 +48,12 @@ pytest formal/test_formal_cocotb.py
 
 ## 3. Hardware Demo on Tiny Tapeout Demo Board (`bridge/bridge_pico.py`)
 
+> **Legacy Bridge Note:** [`bridge/bridge_pico.py`](bridge/bridge_pico.py) currently targets the **legacy 6-core / 8-bit debug protocol** (`0x80 | mask` halt, `0x00` resume, `0x40 | core_id` 4-byte register read, and 4-bit stream-type SPI headers). The current **10-core v2 RTL** instead uses **16-bit two-wire debug frames** ([`src/dvitantri_shodhana.v`](src/dvitantri_shodhana.v): `[15:14]=cmd`, `[13:10]=core_id 0..9`, `[9:6]=reg_addr`, `[0]=halt/resume`) and the **10-core SPI command map** ([`src/spi_slave.v`](src/spi_slave.v): `0x00..0x09` 16-bit SRAM load, `0x10..0x19` RX FIFO push, `0x20..0x29` TX FIFO pop, `0x60..0x6F` CRC config). Keep this protocol difference in mind if adapting the Pico bridge for silicon bring-up.
+
 The Tiny Tapeout carrier board pairs an RP2040 / Raspberry Pi Pico with the ASIC pins (`ui_in[3:0]`, `uo_out[7,1,0]`, `uio[7:0]`):
 
-1. Deploy [`bridge/bridge_pico.py`](bridge/bridge_pico.py) to the Pico MicroPython filesystem as `main.py`.
-2. Connect over USB CDC serial (115200 baud) to run live debug commands (`PING`, `HALT`, `READ_CORE <id>`, `RESUME`) over the two-wire debug frame (`ui_in[3]`, `ui_in[2]`, `uo_out[7]`).
+1. Deploy [`bridge/bridge_pico.py`](bridge/bridge_pico.py) to the Pico MicroPython filesystem as `main.py` (update to 16-bit debug frames / v2 SPI commands for 10-core hardware).
+2. Connect over USB CDC serial (115200 baud) to run live debug commands (`PING`, `HALT`, `READ_CORE <id>`, `RESUME`) over the two-wire debug interface (`ui_in[3]`, `ui_in[2]`, `uo_out[7]`).
 
 ---
 

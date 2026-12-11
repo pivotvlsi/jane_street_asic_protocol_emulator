@@ -283,8 +283,8 @@ Each mutant is tested against:
 
 ### 8.1 SymbiYosys Bounded Model Checking
 
-**File:** `formal/protocol_emulator.sby`
-**Engines:** SMT-BMC (bounded) + SMT-Prove (k-induction), depth 32
+**Files (5 targets in `formal/`):** `formal/protocol_emulator.sby` (depth `32`, `dvitantri_shodhana` + `fifo`), `formal/cpu_core.sby` (depth `24`, `cpu_core` + `decoder`), `formal/decoder.sby` (depth `4`, `decoder`), `formal/fifo.sby` (depth `20`, `fifo`), `formal/timer.sby` (depth `20`, `timer`)
+**Engines:** SMT-BMC (bounded) + SMT-Prove (k-induction), `multiclock on`
 
 **Properties proven:**
 - FIFO count never exceeds DEPTH
@@ -335,7 +335,7 @@ Three-phase automated regression:
 |-------|--------|
 | **1/3: RTL & Config Integrity** | Core RTL source files present; `config.json` routing obstructions & `GRT_MACRO_EXTENSION` macro checks |
 | **2/3: Timing & Constraints** | `custom.sdc` contains `create_clock` and `set_false_path` |
-| **3/3: Full-Chip Simulation** | Runs `dasha_kendra_pariksha.py` (6 suites: 10-core simultaneous, upper-core edge cases, ISA/CRC/timer/I2C, CAN+SWD+JTAG, SPI Modes 1/2/3+I2C Slave, and formal SVA assertions) via Icarus Verilog |
+| **3/3: Full-Chip Simulation** | Runs `dasha_kendra_pariksha.py` (10 suites: `tb_10core_simultaneous.v`, `tb_upper_cores_edge_cases.v`, `tb_isa_crc_timer_i2c_cases.v`, `tb_can_swd_jtag_simultaneous.v`, `tb_spi_modes_i2c_slave_simultaneous.v`, `tb_onewire_ps2_midi_simultaneous.v`, `tb_ws2812_servo_ir_simultaneous.v`, `tb_lin_hdlc_dshot_simultaneous.v`, `tb_usb_ls_crc_simultaneous.v`, and `formal/tb_formal_assertions.v`) via Icarus Verilog |
 
 ---
 

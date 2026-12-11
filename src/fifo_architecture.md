@@ -65,10 +65,10 @@ Inside `tt_um_protocol_emulator.v`, the `generate` block instantiates for each c
 
 | Instance | Direction | SPI → Core | Core → SPI |
 |----------|-----------|------------|------------|
-| RX FIFO | Host → Core | SPI slave writes via `rx_fifo_we[k]` | Core reads via MMIO `LOAD 0x4` |
-| TX FIFO | Core → Host | Core writes via MMIO `STORE 0x5` | SPI slave reads via `tx_fifo_re[k]` |
+| RX FIFO | Host → Core | SPI slave writes via `rx_fifo_we[k]` | Core reads via MMIO `LOAD 0x5` |
+| TX FIFO | Core → Host | Core writes via MMIO `STORE 0x4` | SPI slave reads via `tx_fifo_re[k]` |
 
-The TX FIFO's `full` flag is exposed to the core as `FLAGS[6]` (TX overrun latch), allowing firmware to poll before writing.
+`FLAGS[6]` (`dhvaja_panjika[6]` at `LOAD 0x8`) is **not** `tx_full` directly — it exposes the sticky `tx_overrun_k` latch, which is set when the core attempts `STORE 0x4` while `tx_full` is high (stalling via `mem_stall_k`) and cleared when the core reads `FLAGS` (`LOAD 0x8`).
 
 ---
 

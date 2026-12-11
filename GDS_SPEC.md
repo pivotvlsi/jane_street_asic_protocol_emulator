@@ -27,6 +27,20 @@
 - **Baseline Routed Wirelength (`45-openroad-detailedrouting`):** $1,672,559\,\mu\text{m}$ (`Metal2`: $533,673\,\mu\text{m}$, `Metal3`: $940,533\,\mu\text{m}$, `Metal4`: $198,352\,\mu\text{m}$, `198,875` vias)
 - **IR Drop:** IRDropReport disabled (`OpenROAD.IRDropReport: null`) — PSM cannot trace through hard SRAM macros on a single-layer Metal4 PDN (PSM-0043/PSM-0069). Baseline IR drop (run `46161641977`): Average $35.7\,\mu\text{V}$ / Worst $298\,\mu\text{V}$ (`VPWR`), Average $34.4\,\mu\text{V}$ / Worst $263\,\mu\text{V}$ (`VGND`)
 
+### Density, Utilization & Global Routing Congestion (Run `47972773408`)
+- **Core Area:** `1,208,172.672 um^2` (`[IFP-0102]`)
+- **Floorplan Effective Utilization:** `48.9%` (`0.489`, `[IFP-0104]`)
+- **Placement Density:** `PL_TARGET_DENSITY_PCT = 48` (timing-driven GP up to `0.5076`), resulting in `40.568%` global placement utilization (`[GPL-0019]`)
+- **Global Routing (`GRT-0096`) Final Congestion:** `38.70%` overall routing resource usage (`225,767` demand / `583,400` resource), `0 / 0 / 0` (Max H / Max V / Total) overflow across all layers (`GRT_ALLOW_CONGESTION = 0`), `2,144,044 um` total wirelength (`[INFO GRT-0018]`), `29,938` routed nets (`[INFO GRT-0014]`):
+
+| Layer | Resource | Demand | Usage (%) | Max H / Max V / Total Overflow |
+| --- | ---: | ---: | ---: | --- |
+| `Metal1` | `0` | `0` | `0.00%` | `0 / 0 / 0` |
+| `Metal2` | `181,474` | `84,014` | `46.30%` | `0 / 0 / 0` |
+| `Metal3` | `238,269` | `137,308` | `57.63%` | `0 / 0 / 0` |
+| `Metal4` | `163,657` | `4,445` | `2.72%` | `0 / 0 / 0` |
+| **Total** | **`583,400`** | **`225,767`** | **`38.70%`** | **`0 / 0 / 0`** |
+
 ---
 
 ## 3. Timing Closure & Physical Verification Status

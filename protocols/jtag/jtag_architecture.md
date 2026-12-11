@@ -40,13 +40,13 @@ One TCK pulse with TMS=0 moves from Test-Logic-Reset → Run-Test/Idle.
 ## Shift Operation
 
 The main loop accepts two bytes from `RX_FIFO`:
-1. **Command byte** — `[7:4]` = command type (`0x1` = Shift-IR, `0x2` = Shift-DR), `[3:0]` = bit count.
+1. **Command byte** — comments describe `[7:4]` = command type (`0x1` = Shift-IR, `0x2` = Shift-DR) and `[3:0]` = bit count, but `jtag_master.asm` pops this byte into `R2` and immediately overwrites `R2` with the data byte, ignoring `[7:4]` and `[3:0]` and hardcoding an 8-bit shift (`R3 = 8`).
 2. **Data byte** — 8-bit TDI payload to shift.
 
 For each bit (8-bit fixed loop):
 1. **TDI setup:** LSB-first shift of `R2` through carry → `SET0`/`SET1` on Pin 2.
 2. **TCK rising edge:** `SET1 0` — target samples TDI and TMS.
-3. **TDO capture:** `PIN_STATE` is right-shifted 3 times to extract Pin 3 (TDO) into carry, then shifted into `SHARED_0` accumulator.
+3. **TDO capture:** `PIN_STATE` is right-shifted 4 times (`SHR` × 4) to move Pin 3 (TDO) into `Carry`, then `jtag_master.asm` executes `LOAD SHARED_0` and `SHL` (which shifts `0` into `ACC[0]` rather than `Carry`) before `STORE SHARED_0`.
 4. **TCK falling edge:** `SET0 0`.
 
 After 8 bits, the captured TDO byte (`SHARED_0`) is written to `TX_FIFO`.
@@ -63,12 +63,12 @@ After 8 bits, the captured TDO byte (`SHARED_0`) is written to `TX_FIFO`.
 
 ## Timing
 
-- **TCK frequency:** Approximately 2 ticks per half-cycle (40 ns) → ~12.5 MHz TCK.
-- **TAP reset:** 5 × 2 × 2 = 20 ticks (400 ns).
-- **Full 8-bit shift:** ~100 ticks (2 µs) including TDI setup and TDO sampling.
+- **TCK frequency (shift loop):** `SHIFT_LOOP` runs without `TIMER_L` at ~22–23 instruction cycles/bit (~20+ cycles/bit, ~440–460 ns/bit → ~2.2 MHz TCK at 50 MHz), not ~12.5 MHz. (Only `TAP_RST_LOOP` uses `TIMER_L = 2` per high/low phase plus loop overhead.)
+- **TAP reset:** 5 pulses with `TIMER_L = 2` per high/low phase plus loop overhead.
+- **Full 8-bit shift:** ~180 cycles (~3.6 µs at 50 MHz) including TDI setup, TDO sampling, and loop overhead.
 
 ---
 
 ## Host Interaction
 
-The host sequences TAP state navigation by sending appropriate command bytes. The core handles the low-level shift but does not autonomously navigate between Shift-IR and Shift-DR — TMS transitions for state machine navigation are the host's responsibility via pre-loaded TMS patterns.
+The host must send a dummy command byte followed by each 8-bit TDI data byte in `RX_FIFO`. Because `jtag_master.asm` overwrites `R2` with the data byte (ignoring `[7:4]` command and `[3:0]` bit-count) and never drives `TMS` (Pin 1) inside `MAIN_LOOP` (leaving `TMS = 0` from `IDLE_TAP`), autonomous or host-commanded TAP state navigation via TMS is not implemented in `jtag_master.asm`.

@@ -46,8 +46,8 @@ The TX core reads payload bytes from `RX_FIFO` (host-supplied), serialises them 
 
 The RX core monitors Pin 1 for incoming CAN frames:
 
-1. **SOF detection:** Polls `PIN_STATE` bit 1 waiting for a dominant-to-recessive transition (`1 → 0`).
-2. **Bit-centre alignment:** After SOF, waits 12 timer ticks (60% of bit time) to align sampling to the centre of each bit.
+1. **SOF detection:** Polls `PIN_STATE` bit 1 waiting for a recessive-to-dominant transition (`1 → 0`, idle `1` to dominant `0`).
+2. **Bit-centre alignment:** After SOF, `can_cpu1_rx_unstuffer.asm` loads `TIMER_L = 12` (12 timer ticks), whereas the bit-period loops in both TX and RX use `TIMER_L = 10` ticks (not 20 ticks, so 12 ticks is not 60% of the `TIMER_L = 10` bit period).
 3. **Sampling:** Reads `PIN_STATE` bit 1, shifts into `R2` MSB-first, 8 bits per byte.
 4. **CRC + host output:** Completed bytes are written to both `CRC_DATA` (`0xD`, feeding the hardware CRC accelerator) and `TX_FIFO` (returning to host).
 
@@ -58,4 +58,4 @@ The RX core monitors Pin 1 for incoming CAN frames:
 - **TIMER_L:** Paces bit boundaries for both TX and RX cores.
 - **CRC accelerator:** RX core feeds received bytes to `CRC_DATA` for automatic CRC-15 computation.
 - **RX_FIFO / TX_FIFO:** Host loads TX payloads into RX_FIFO; RX core returns received bytes via TX_FIFO.
-- **No inter-core shared registers** are used between TX and RX — each core operates independently on its own pin.
+- **No inter-core communication via `SHARED_*`:** TX and RX operate independently on their own pins, though `can_cpu0_tx_stuffer.asm` uses `SHARED_0` and `SHARED_1` locally as scratchpad registers (for last transmitted bit polarity and consecutive identical bit count; because reading a shared register clears its valid bit, the TX loop immediately writes the value back with `STORE`).

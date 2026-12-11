@@ -38,10 +38,10 @@ The key insight is that `PIN_DIR` doubles as the open-drain driver: setting a pi
 1. **Start condition:** SDA low while SCL high (`PIN_DIR = 1`), wait 60 timer ticks, then pull SCL low (`PIN_DIR = 3`).
 2. **Bit loop:** For each of 8 bits (MSB-first via SHL + JMPC):
    - Set SDA direction based on bit value.
-   - Release SCL (clock high) and wait for it to actually go high (clock stretching support with 255-tick timeout).
+   - Release SCL (clock high) and check `PIN_STATE` bit 1 inside `CLK_STRETCH` (255-tick `TIMER_L` loaded beforehand).
    - Hold SCL high for 24 ticks, then pull low again.
 3. **`SHARED_0`** saves the current `PIN_DIR` state so SCL can be pulled low while preserving SDA direction.
-4. **Timeout recovery:** If SCL doesn't go high within 255 ticks, the bus is released and the byte is retried.
+4. **Clock-stretch / timeout behaviour:** Both `i2c_master.asm` and `i2c_master_rx.asm` sample `PIN_STATE` once at the top of `CLK_STRETCH`; if SCL is still low, they execute `LOAD TIMER_L`, which hardware-stalls until `timer_zero == 1` (the full 255 ticks) and returns `0` (so `JMPNZ CLK_STRETCH` is not taken) rather than continuously polling SCL during the 255-tick window, immediately falling into bus release (`PIN_DIR = 0`) and byte retry.
 
 ## Master RX (`i2c_master_rx.asm`)
 
@@ -66,5 +66,5 @@ Uses `SHARED_0` as a byte counter (3 → 0) to sequence through the 3-byte 10-bi
 
 - **SCL low time:** 48 timer ticks (960 ns at 50 MHz)
 - **SCL high time:** 24 timer ticks (480 ns)
-- **Start/stop setup:** 60 timer ticks (1.2 µs)
+- **Start setup/hold:** 60 timer ticks (1.2 µs at 50 MHz; note that none of the I2C `.asm` variants implement a STOP condition)
 - **Effective SCL frequency:** ~690 kHz (within I2C Fast-mode 400 kHz / Fast-mode Plus 1 MHz range, depending on timer configuration)
