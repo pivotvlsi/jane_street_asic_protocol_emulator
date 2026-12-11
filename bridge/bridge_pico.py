@@ -40,12 +40,12 @@ class PivotBridge:
         self.cs.value(1)
 
     def load_sram(self, core_id: int, data_bytes: list):
-        """Halt cores, flash 16-bit instruction stream into Core 0..9 SRAM (SPI cmd 0x00..0x09), and resume."""
+        """Halt target core, flash 16-bit instruction stream into Core 0..9 SRAM (SPI cmd 0x00..0x09), and resume."""
         if not (0 <= core_id <= 9):
             raise ValueError("core_id must be 0..9")
-        self.halt_cores()
+        self.halt_core(core_id)
         self.spi_write_bytes([core_id & 0x0F] + data_bytes)
-        self.resume_cores()
+        self.resume_core(core_id)
 
     def write_rx_fifo(self, core_id: int, byte_val: int):
         """Pushes one byte into Core 0..9 RX FIFO (SPI cmd 0x10..0x19)."""
@@ -70,37 +70,62 @@ class PivotBridge:
         self.dbg_sclk.value(0)
         return dout_val
 
-    def dbg_send_frame16(self, frame: int) -> int:
-        """Shifts a 16-bit command frame MSB-first and returns the 8-bit response."""
+    def dbg_send_frame16(self, frame: int, read_resp: bool = True) -> int:
+        """Shifts a 16-bit command frame MSB-first and optionally reads an 8-bit response."""
         for i in range(15, -1, -1):
             self.dbg_clock_bit((frame >> i) & 1)
+        if not read_resp:
+            return 0
         val = 0
         for _ in range(8):
             val = (val << 1) | self.dbg_clock_bit(0)
         return val
 
-    def halt_cores(self):
-        """Halts all 10 cores via 16-bit Two-Wire Debugger (op=2'b10)."""
-        self.dbg_send_frame16(0x8000)
-
-    def resume_cores(self):
-        """Resumes all 10 cores via 16-bit Two-Wire Debugger (op=2'b11)."""
-        self.dbg_send_frame16(0xC000)
-
-    def read_core_register(self, core_id: int, reg_addr: int) -> int:
-        """Reads an 8-bit register/PC/FLAGS from Core 0..9 (op=2'b01)."""
+    def halt_core(self, core_id: int):
+        """Halts one core via 16-bit Two-Wire Debugger (cmd=01, halt=1)."""
         if not (0 <= core_id <= 9):
             raise ValueError("core_id must be 0..9")
-        frame = 0x4000 | ((core_id & 0x0F) << 8) | (reg_addr & 0xFF)
+        frame = (0b01 << 14) | ((core_id & 0x0F) << 10) | 1
+        self.dbg_send_frame16(frame, read_resp=False)
+
+    def resume_core(self, core_id: int):
+        """Resumes one core via 16-bit Two-Wire Debugger (cmd=01, halt=0)."""
+        if not (0 <= core_id <= 9):
+            raise ValueError("core_id must be 0..9")
+        frame = (0b01 << 14) | ((core_id & 0x0F) << 10) | 0
+        self.dbg_send_frame16(frame, read_resp=False)
+
+    def halt_cores(self):
+        """Halts all 10 cores via 16-bit Two-Wire Debugger."""
+        for cid in range(10):
+            self.halt_core(cid)
+
+    def resume_cores(self):
+        """Resumes all 10 cores via 16-bit Two-Wire Debugger."""
+        for cid in range(10):
+            self.resume_core(cid)
+
+    def read_core_register(self, core_id: int, reg_addr: int) -> int:
+        """Reads an 8-bit register from Core 0..9 (cmd=10)."""
+        if not (0 <= core_id <= 9):
+            raise ValueError("core_id must be 0..9")
+        frame = (0b10 << 14) | ((core_id & 0x0F) << 10) | ((reg_addr & 0x0F) << 6)
+        return self.dbg_send_frame16(frame)
+
+    def read_core_pc(self, core_id: int) -> int:
+        """Reads the 8-bit program counter from Core 0..9 (cmd=11)."""
+        if not (0 <= core_id <= 9):
+            raise ValueError("core_id must be 0..9")
+        frame = (0b11 << 14) | ((core_id & 0x0F) << 10)
         return self.dbg_send_frame16(frame)
 
     def read_core_registers(self, core_id: int) -> dict:
-        """Reads ACC (0x0), B (0x1), FLAGS (0x8), and PC (0xF) via 16-bit debugger."""
+        """Reads ACC (0x0), B (0x1), FLAGS (0x8), and PC (cmd=11) via 16-bit debugger."""
         return {
-            "acc": self.read_core_register(core_id, 0x00),
-            "b": self.read_core_register(core_id, 0x01),
-            "flags": self.read_core_register(core_id, 0x08),
-            "pc": self.read_core_register(core_id, 0x0F),
+            "acc": self.read_core_register(core_id, 0x0),
+            "b": self.read_core_register(core_id, 0x1),
+            "flags": self.read_core_register(core_id, 0x8),
+            "pc": self.read_core_pc(core_id),
         }
 
 

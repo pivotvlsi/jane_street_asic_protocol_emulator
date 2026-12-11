@@ -31,7 +31,7 @@ When a core executes `STORE TX_FIFO` (`0x4`) while the 8-byte TX FIFO is full, `
 * **Shared `ui_in[2]` (`SPI_MOSI` / `DBG_DIN`):** Host must hold `DBG_SCLK` (`ui_in[3]`) low during SPI transactions (`SPI_CS = 0`), and keep `SPI_CS = 1` when clocking `DBG_SCLK`.
 
 ### 1.7 Shared Pin Clusters (`uio[3:0]` vs. `uio[7:4]`)
-* Cores `0..5` logically OR onto `uio[3:0]` (masked by `core_pin_dir[0..5]`), and Cores `6..9` logically OR onto `uio[7:4]`. Only non-conflicting cores within a 4-pin cluster should assert `pin_dir = 1` on the same pin simultaneously.
+* Cores `0..5` logically OR onto `uio[3:0]` (masked by `core_pin_dir[0..5]`), and Cores `6..9` logically OR onto `uio[7:4]`. **GPIO ownership is not arbitrated in hardware** — firmware must manage pin ownership explicitly so that only one core asserts `pin_dir = 1` on a given pin at any time.
 
 ---
 

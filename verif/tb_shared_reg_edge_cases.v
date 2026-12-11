@@ -24,7 +24,7 @@ module tb_shared_reg_edge_cases;
         rst_n = 1'b1;
         repeat (4) @(posedge clk);
 
-        // 1. Two cores writing the same shared register simultaneously (Core 8 > Core 1)
+        // 1. Two/three cores writing the same shared register simultaneously (Core 8 > Core 1, Core 9 > Core 8 & Core 0)
         force dut.core_mem_we = 10'b01_0000_0010;
         force dut.core_mem_addr[1] = 4'h9; force dut.core_mem_wdata[1] = 8'h11;
         force dut.core_mem_addr[8] = 4'h9; force dut.core_mem_wdata[8] = 8'h88;
@@ -34,10 +34,24 @@ module tb_shared_reg_edge_cases;
         release dut.core_mem_addr[1]; release dut.core_mem_wdata[1];
         release dut.core_mem_addr[8]; release dut.core_mem_wdata[8];
         if (dut.shared_reg[0] !== 8'h88 || dut.shared_valid[0] !== 1'b1) begin
-            $display("FAIL Case 1: shared_reg[0]=0x%02h valid=%b", dut.shared_reg[0], dut.shared_valid[0]);
+            $display("FAIL Case 1a: shared_reg[0]=0x%02h valid=%b", dut.shared_reg[0], dut.shared_valid[0]);
             $finish(1);
         end
-        $display("PASS Case 1: Simultaneous write resolved to Core 8 (0x88).");
+        force dut.core_mem_we = 10'b11_0000_0001; // Core 9, Core 8, Core 0
+        force dut.core_mem_addr[0] = 4'h9; force dut.core_mem_wdata[0] = 8'h00;
+        force dut.core_mem_addr[8] = 4'h9; force dut.core_mem_wdata[8] = 8'h88;
+        force dut.core_mem_addr[9] = 4'h9; force dut.core_mem_wdata[9] = 8'h99;
+        @(posedge clk);
+        #1;
+        release dut.core_mem_we;
+        release dut.core_mem_addr[0]; release dut.core_mem_wdata[0];
+        release dut.core_mem_addr[8]; release dut.core_mem_wdata[8];
+        release dut.core_mem_addr[9]; release dut.core_mem_wdata[9];
+        if (dut.shared_reg[0] !== 8'h99 || dut.shared_valid[0] !== 1'b1) begin
+            $display("FAIL Case 1b: Core 9 did not win over Core 8 & 0 (shared_reg[0]=0x%02h)", dut.shared_reg[0]);
+            $finish(1);
+        end
+        $display("PASS Case 1: Simultaneous writes resolved to Core 8 (0x88) and Core 9 > Core 8 & 0 (0x99).");
 
         // 2. Two cores reading the same valid register simultaneously
         force dut.core_mem_re = 10'b00_0010_0100; // Core 2 and Core 5

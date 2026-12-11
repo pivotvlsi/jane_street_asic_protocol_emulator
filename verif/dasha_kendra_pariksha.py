@@ -405,6 +405,12 @@ def मुख्य_कार्यम्() -> None:
          "verif/tb_usb_ls_crc_simultaneous.v", "PASS", None),
         ("Formal SVA Bounded Assertions (FIFO DEPTH=8 + Pin Non-Contention)",
          "formal/tb_formal_assertions.v", "सर्व-औपचारिक-प्रमाणानि सिद्धानि!", औपचारिक_स्रोत),
+        ("10-Core CRC Arbitration Priority (Core 9 > ... > Core 0)",
+         "verif/tb_crc_arb_priority.v", "PASS: 10-core simultaneous CRC_DATA", None),
+        ("Shared-Register Edge Cases (Simultaneous Write/Read, Stall, Reset)",
+         "verif/tb_shared_reg_edge_cases.v", "PASS Case 5: Reset cleared pending shared-register state.", None),
+        ("16-Bit Two-Wire Debugger (Halt, Reg Read, PC Read, Resume)",
+         "verif/tb_debugger_16bit.v", "PASS: Core 3 resumed via 16'h4C00.", None),
     ]
     सफल_संख्या = 0
     for नाम, सञ्चिका, पताका, स्रोत in परीक्षण_सूची:
